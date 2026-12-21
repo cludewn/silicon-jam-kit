@@ -18,9 +18,26 @@
 
 公開インターフェース、アーキテクチャ、セキュリティ境界に関わる重要な変更は、実装前に議論してください。脆弱性は[セキュリティポリシー](SECURITY.ja.md)に従って非公開で報告してください。
 
-## 開発手順
+## 開発環境の準備
 
-現在はプロジェクトの初期化段階です。開発ツールと実行可能な検証コマンドは、導入に合わせて文書化します。
+[Node.js 26.15.1 LTS](https://nodejs.org/ja/blog/release/v26.15.1)と[pnpm 12.30.1](https://pnpm.io/blog/releases/12.30.1)を、普段お使いのバージョンマネージャーまたは公式配布物から導入してください。Git、Node.js、pnpmは同じ環境で使います。WSLで開発する場合は、Linuxディストリビューション内のツールを使用してください。
+
+リポジトリのルートで `node --version` が `v26.15.1`、`pnpm --version` が `12.30.1` を表示することを確認し、lockfileに従ってインストールします。
+
+```sh
+pnpm install --frozen-lockfile
+```
+
+pnpmをグローバルにインストールせずに指定バージョンを使う場合は、Node.jsに同梱されているnpmで以下を実行します。
+
+```sh
+npm exec --yes --package=pnpm@12.30.1 -- pnpm --version
+npm exec --yes --package=pnpm@12.30.1 -- pnpm install --frozen-lockfile
+```
+
+現時点でパッケージの依存関係やアプリケーション用スクリプトはありません。依存関係を追加・変更するときは、更新した `pnpm-lock.yaml` を同じ変更に含めてください。
+
+## 開発手順
 
 1. 作業ツリーがクリーンな最新の `main` ブランチから開始します。
 2. 一つの論理的な変更に対してブランチを作成します。`<type>/<description>` 形式を使用し、説明は英語小文字のハイフン区切りとします（例：`feat/studio-import`）。
