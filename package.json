@@ -1,0 +1,16 @@
+{
+  "name": "@cludewn/silicon-jam-kit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A toolkit for running coding competitions where AI agents build and humans judge.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cludewn/silicon-jam-kit.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": "26.15.1"
+  },
+  "packageManager": "pnpm@12.30.1"
+}

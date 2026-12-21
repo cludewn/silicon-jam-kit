@@ -18,9 +18,26 @@ Use an English sentence-case title without a trailing period. Do not use a Conve
 
 Discuss significant changes to the public interface, architecture, or security boundaries before implementation. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
-## Development workflow
+## Development setup
 
-The project is being initialized. Development tools and executable checks will be documented as they are introduced.
+Install [Node.js 26.15.1 LTS](https://nodejs.org/en/blog/release/v26.15.1) and [pnpm 12.30.1](https://pnpm.io/blog/releases/12.30.1) using your preferred tool manager or the official distributions. Use a single environment for Git, Node.js, and pnpm. If you work in WSL, use the tools installed in your Linux distribution.
+
+From the repository root, check that `node --version` prints `v26.15.1` and `pnpm --version` prints `12.30.1`, then install from the lockfile.
+
+```sh
+pnpm install --frozen-lockfile
+```
+
+To use the pinned pnpm version without installing it globally, run these commands with the npm bundled with Node.js.
+
+```sh
+npm exec --yes --package=pnpm@12.30.1 -- pnpm --version
+npm exec --yes --package=pnpm@12.30.1 -- pnpm install --frozen-lockfile
+```
+
+The package currently has no dependencies or application scripts. When you add or change dependencies, include the updated `pnpm-lock.yaml` in the same change.
+
+## Development workflow
 
 1. Start from an up-to-date `main` branch with a clean working tree.
 2. Create a branch for one logical change. Use `<type>/<description>`, with a lowercase, hyphen-separated English description, such as `feat/studio-import`.
