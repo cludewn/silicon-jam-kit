@@ -1,0 +1,18 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "files": [],
+  "include": ["**/*.ts"],
+  "exclude": [
+    "cli",
+    "**/*.test.ts",
+    "**/*.spec.ts",
+    "**/.local",
+    "**/node_modules",
+    "**/coverage",
+    "**/dist",
+    "**/jams"
+  ]
+}

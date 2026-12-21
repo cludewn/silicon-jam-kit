@@ -35,7 +35,22 @@ npm exec --yes --package=pnpm@12.30.1 -- pnpm --version
 npm exec --yes --package=pnpm@12.30.1 -- pnpm install --frozen-lockfile
 ```
 
-The package currently has no dependencies or application scripts. When you add or change dependencies, include the updated `pnpm-lock.yaml` in the same change.
+When you add or change dependencies, include the updated `pnpm-lock.yaml` in the same change.
+
+## Quality checks
+
+- `pnpm lint` runs ESLint with type-aware rules for Kit TypeScript. Warnings fail the check.
+- `pnpm format` applies Prettier formatting. `pnpm format:check` checks the same files without writing changes.
+- `pnpm typecheck` runs two strict TypeScript checks with no output files. The CLI, tests, and Vitest config use Node.js types. Other source files, including core, use ECMAScript standard types.
+- `pnpm test` runs `*.test.ts` and `*.spec.ts` under `src/` and `tests/` once. `pnpm test:watch` reruns affected tests as files change.
+- `pnpm test:coverage` runs the tests once and reports V8 coverage for Kit source under `src/` in `coverage/`, with no minimum thresholds.
+- `pnpm check` runs lint, the format check, and type checking in that order.
+
+The TypeScript project that checks core rejects standard Node.js and DOM declarations loaded through another file. When Web needs DOM or React types, give Web its own TypeScript project and keep those declarations out of core's project.
+
+The checks exclude `.local/`, dependency directories, generated output such as `coverage/` and `dist/`, and competition entries under `jams/`. Prettier also skips the generated pnpm lockfile. ESLint resolves relative module paths from the importing file to check Kit layer boundaries. It applies the same restrictions to static imports, re-exports, import types, and dynamic imports with literal paths. Core also has restrictions on runtime-specific modules and globals.
+
+`pnpm test` and `pnpm test:coverage` exit with an error when no tests are found. Add `pnpm test` to `pnpm check` when the first Kit tests are introduced. Build and application scripts will be added when the corresponding features are implemented.
 
 ## Development workflow
 
@@ -57,6 +72,7 @@ Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
 <type>[(scope)][!]: <description>
 ```
 
+<!-- prettier-ignore -->
 | Type | Purpose |
 | --- | --- |
 | `feat` | Add or extend a feature |
