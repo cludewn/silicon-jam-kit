@@ -1,0 +1,55 @@
+name: PR Title
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    name: PR Title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Validate the pull request title
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const title = context.payload.pull_request?.title;
+            if (typeof title !== "string") {
+              core.setFailed("The pull request event is missing a title.");
+              return;
+            }
+
+            const length = [...title].length;
+            if (length > 100) {
+              core.setFailed("Shorten the pull request title to 100 characters or fewer.");
+              return;
+            }
+
+            // Keep the supported types in sync with CONTRIBUTING.md.
+            const match = /^(?:feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(?:\(([^()\s]+)\))?!?: \S.*$/u.exec(title);
+            if (!match || title !== title.trim()) {
+              core.setFailed(
+                "Use <type>[(scope)][!]: <description> as described in CONTRIBUTING.md, " +
+                "for example: fix(core): reject duplicate entry identifiers."
+              );
+              return;
+            }
+
+            const scope = match[1];
+            if (scope && scope !== scope.toLowerCase()) {
+              core.setFailed("Use lowercase letters in the pull request title scope.");
+              return;
+            }
+
+            if (length > 72) {
+              core.warning("Aim for a pull request title of 72 characters or fewer.");
+            }
