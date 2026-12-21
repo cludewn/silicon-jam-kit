@@ -35,7 +35,22 @@ npm exec --yes --package=pnpm@12.30.1 -- pnpm --version
 npm exec --yes --package=pnpm@12.30.1 -- pnpm install --frozen-lockfile
 ```
 
-現時点でパッケージの依存関係やアプリケーション用スクリプトはありません。依存関係を追加・変更するときは、更新した `pnpm-lock.yaml` を同じ変更に含めてください。
+依存関係を追加・変更するときは、更新した `pnpm-lock.yaml` を同じ変更に含めてください。
+
+## 品質チェック
+
+- `pnpm lint` はKitのTypeScriptに型情報を使ったESLintルールを適用します。警告がある場合もチェックは失敗します。
+- `pnpm format` はPrettierで整形します。`pnpm format:check` は同じファイルを変更せずに検査します。
+- `pnpm typecheck` はTypeScriptのstrictモードで型検査を2回実行し、ファイルを出力しません。CLI、テスト、Vitest設定にはNode.jsの型を使用し、coreを含むその他のソースにはECMAScript標準の型を使用します。
+- `pnpm test` は `src/` と `tests/` の `*.test.ts`、`*.spec.ts` を一度実行します。`pnpm test:watch` はファイル変更時に影響を受けるテストを再実行します。
+- `pnpm test:coverage` はテストを一度実行し、`src/` のKitソースに対するV8カバレッジを `coverage/` に出力します。最低閾値は設定していません。
+- `pnpm check` はLint、整形チェック、型検査をこの順に実行します。
+
+coreを検査するTypeScriptプロジェクトでは、他のファイルを経由して読み込まれた標準のNode.js型・DOM型も検出し、型検査を失敗させます。WebにDOM型やReact型を導入する際はWeb用のTypeScriptプロジェクトを分け、それらの型をcoreのプロジェクトに含めないでください。
+
+検査対象から `.local/`、依存関係ディレクトリ、`coverage/` や `dist/` などの生成物、`jams/` 以下の競技作品を除外します。Prettierはpnpmが生成するlockfileも除外します。ESLintは参照元ファイルの位置から相対パスを解決し、Kitのレイヤー間の依存方向を検査します。静的import、再エクスポート、import型、リテラルでパスを指定した動的importに共通の制約を適用します。coreでは実行環境固有のモジュールやグローバルも制限します。
+
+`pnpm test` と `pnpm test:coverage` はテストが見つからない場合にエラーで終了します。Kitに最初のテストを追加する際に、`pnpm check` に `pnpm test` を組み込みます。ビルドとアプリケーションのスクリプトは対応する機能の実装時に追加します。
 
 ## 開発手順
 
@@ -57,6 +72,7 @@ Pull Requestタイトルと `main` に統合されるコミットには、[Conve
 <type>[(scope)][!]: <description>
 ```
 
+<!-- prettier-ignore -->
 | Type | 用途 |
 | --- | --- |
 | `feat` | 新機能の追加・機能拡張 |

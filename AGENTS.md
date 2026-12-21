@@ -27,7 +27,8 @@ Use TypeScript with strict checking and ESM, pnpm with a committed lockfile, and
 ## Validation
 
 - Use the Node.js and pnpm versions pinned in `package.json`. Follow [Development setup](CONTRIBUTING.md#development-setup), verify both tool versions, and run `pnpm install --frozen-lockfile` for setup and dependency verification.
-- Inspect the relevant implementation and actual package scripts before running checks. No lint, formatting, type, test, or build scripts exist yet. Update these instructions as checks are introduced.
+- Use `pnpm check` to run the static checks `pnpm lint`, `pnpm format:check`, and `pnpm typecheck`. Use `pnpm format` to apply formatting when it is in scope.
+- Use `pnpm test`, `pnpm test:watch`, and `pnpm test:coverage` to run, watch, and measure tests. The one-shot test commands exit with an error when no tests are found. Add `pnpm test` to `pnpm check` when the first Kit tests are introduced. See [Quality checks](CONTRIBUTING.md#quality-checks).
 - Report the commands actually executed, results, and any omitted verification with reasons. Do not weaken checks, tests, or authorization to obtain a passing result.
 
 ## Security

@@ -1,6 +1,9 @@
 # Dependencies
 node_modules/
 
+# Test output
+/coverage/
+
 # Environment files
 .env
 .env.*
