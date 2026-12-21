@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest a new feature or improvement for Silicon Jam Kit.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before submitting, check existing issues and avoid including sensitive information.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Describe the problem to solve or the need that is not currently met, and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: proposed-solution
+    attributes:
+      label: Proposed solution
+      description: Describe a possible solution, if you have one.
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives-considered
+    attributes:
+      label: Alternatives considered
+      description: Describe other approaches or workarounds you have considered.
+    validations:
+      required: false
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional context
+      description: Add related issues, examples, constraints, or other relevant information.
+    validations:
+      required: false

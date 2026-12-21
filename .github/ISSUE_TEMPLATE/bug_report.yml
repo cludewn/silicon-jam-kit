@@ -1,0 +1,42 @@
+name: Bug report
+description: Report a problem with Silicon Jam Kit.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before submitting, check existing issues and remove sensitive information from your report. For security vulnerabilities, follow the [security policy](https://github.com/cludewn/silicon-jam-kit/blob/main/SECURITY.md) instead.
+  - type: textarea
+    id: bug-description
+    attributes:
+      label: Bug description
+      description: Describe what happened and the impact of the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected behavior
+      description: Describe what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps-to-reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Provide the steps needed to reproduce the problem. If it is intermittent or not yet reproducible, explain what you have observed.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the relevant kit version or commit, operating system, runtime and tool versions, and browser if applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional context
+      description: Add relevant logs, screenshots, related issues, or other context with sensitive information removed.
+    validations:
+      required: false
