@@ -46,6 +46,8 @@ When you add or change dependencies, include the updated `pnpm-lock.yaml` in the
 - `pnpm test:coverage` runs the tests once and reports V8 coverage for Kit source under `src/` in `coverage/`, with no minimum thresholds.
 - `pnpm check` runs lint, the format check, and type checking in that order.
 
+The `CI` workflow runs `pnpm install --frozen-lockfile` and `pnpm check` on GitHub-hosted Linux, Windows, and macOS runners for pushes to `main` and pull requests targeting `main`. Each OS reports its own result. Maintainers verify the check names and reporting source on GitHub before requiring any checks in a ruleset.
+
 The TypeScript project that checks core rejects standard Node.js and DOM declarations loaded through another file. When Web needs DOM or React types, give Web its own TypeScript project and keep those declarations out of core's project.
 
 The checks exclude `.local/`, dependency directories, generated output such as `coverage/` and `dist/`, and competition entries under `jams/`. Prettier also skips the generated pnpm lockfile. ESLint resolves relative module paths from the importing file to check Kit layer boundaries. It applies the same restrictions to static imports, re-exports, import types, and dynamic imports with literal paths. Core also has restrictions on runtime-specific modules and globals.
@@ -110,6 +112,8 @@ Use the pull request template:
 - **Verification:** identify the checks actually performed and their results, plus relevant checks not performed and the reasons.
 
 Use an English Conventional Commits title and write the pull request body in English. Include additional context, such as migration steps or screenshots, only when relevant. Never include secrets or undisclosed vulnerability details.
+
+The `PR Title` workflow validates the title's structure and 100-character limit and warns above the recommended 72 characters. Editing the title triggers a fresh check. Review the wording and scope in the pull request, and verify the final squash commit message before merging.
 
 Before requesting review, check the complete diff and provide a stable review target. Maintainers arrange an independent review of their own changes before pushing them for public review. When an agent implements a change, perform that review in a separate context. Contributors are not required to use an AI tool. If a review identifies problems, address them with follow-up commits and repeat the relevant checks. Substantive changes, including conflict resolution, require renewed review when appropriate.
 
