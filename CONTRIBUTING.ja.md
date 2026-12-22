@@ -48,6 +48,12 @@ npm exec --yes --package=pnpm@12.30.1 -- pnpm install --frozen-lockfile
 
 `CI` ワークフローは、`main` へのpushと `main` を対象とするPull Requestで、GitHubホストのLinux、Windows、macOSランナー上で `pnpm install --frozen-lockfile` と `pnpm check` を実行します。結果はOSごとに報告されます。メンテナはRulesetでチェックを必須化する前に、GitHub上でチェック名と発行元を確認します。
 
+`Dependency Review` ジョブは `main` を対象とするPull Requestで実行され、新たな依存関係に深刻度Moderate以上の既知の脆弱性があれば失敗します。CodeQLのAdvanced setupは、`main` へのpush、`main` を対象とするPull Request、週次スケジュールでKitのJavaScriptとTypeScriptをスキャンします。スキャンにビルドやプロジェクトの依存関係のインストールは不要です。Advanced setupを使用する前に、CodeQLのDefault setupが無効であることを確認してください。Dependency Reviewの必須化とCodeQLのマージ保護は、GitHub上でチェックの成功とCodeQL解析結果のアップロードを確認した後に設定してください。
+
+Dependabotはpnpmの依存関係とGitHub Actionsを週次で確認します。通常のminor・patch更新はエコシステムごとにまとめ、major更新は個別のPull Requestにします。セキュリティ更新は通常更新のグループと分けて扱います。依存関係は完全なバージョンで、Actionsは完全なコミットSHAで固定し、Actionsには対応するリリースバージョンをコメントで記載します。DependabotのPull Requestをレビューし、該当するチェックの成功後に手動でマージしてください。
+
+SHAで固定したGitHub ActionsもDependabotの週次バージョン更新の対象です。GitHubの現行仕様では、これらのActionsに対するDependabot alertsは生成されません。アラートを起点とするセキュリティ更新に加えて上流のセキュリティ情報も確認し、必要に応じて固定SHAを更新してください。
+
 coreを検査するTypeScriptプロジェクトでは、他のファイルを経由して読み込まれた標準のNode.js型・DOM型も検出し、型検査を失敗させます。WebにDOM型やReact型を導入する際はWeb用のTypeScriptプロジェクトを分け、それらの型をcoreのプロジェクトに含めないでください。
 
 検査対象から `.local/`、依存関係ディレクトリ、`coverage/` や `dist/` などの生成物、`jams/` 以下の競技作品を除外します。Prettierはpnpmが生成するlockfileも除外します。ESLintは参照元ファイルの位置から相対パスを解決し、Kitのレイヤー間の依存方向を検査します。静的import、再エクスポート、import型、リテラルでパスを指定した動的importに共通の制約を適用します。coreでは実行環境固有のモジュールやグローバルも制限します。

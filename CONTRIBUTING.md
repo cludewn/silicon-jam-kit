@@ -48,6 +48,12 @@ When you add or change dependencies, include the updated `pnpm-lock.yaml` in the
 
 The `CI` workflow runs `pnpm install --frozen-lockfile` and `pnpm check` on GitHub-hosted Linux, Windows, and macOS runners for pushes to `main` and pull requests targeting `main`. Each OS reports its own result. Maintainers verify the check names and reporting source on GitHub before requiring any checks in a ruleset.
 
+The `Dependency Review` job runs for pull requests targeting `main` and fails if a new dependency has a known vulnerability rated moderate or higher. The CodeQL advanced setup scans the Kit's JavaScript and TypeScript on pushes to `main`, pull requests targeting `main`, and weekly. The scan requires no build or project dependency installation. Confirm that CodeQL default setup is inactive before using advanced setup. Add the Dependency Review requirement and CodeQL merge protection only after verifying successful checks and CodeQL result uploads on GitHub.
+
+Dependabot checks pnpm dependencies and GitHub Actions weekly. It groups routine minor and patch updates by ecosystem and opens a separate pull request for each major update. Security updates are handled separately from these routine groups. Dependencies use exact versions, and Actions use full commit SHAs with release version comments. Review Dependabot pull requests and merge them manually after the applicable checks pass.
+
+Dependabot's weekly version updates include SHA-pinned GitHub Actions. GitHub currently generates no Dependabot alerts for these Actions. Alongside alert-driven security updates, check upstream security advisories and update pinned SHAs as needed.
+
 The TypeScript project that checks core rejects standard Node.js and DOM declarations loaded through another file. When Web needs DOM or React types, give Web its own TypeScript project and keep those declarations out of core's project.
 
 The checks exclude `.local/`, dependency directories, generated output such as `coverage/` and `dist/`, and competition entries under `jams/`. Prettier also skips the generated pnpm lockfile. ESLint resolves relative module paths from the importing file to check Kit layer boundaries. It applies the same restrictions to static imports, re-exports, import types, and dynamic imports with literal paths. Core also has restrictions on runtime-specific modules and globals.
