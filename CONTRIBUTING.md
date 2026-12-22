@@ -113,7 +113,7 @@ Each pull request should address a coherent, independently reviewable change. In
 
 Use the pull request template:
 
-- **Summary:** explain the purpose and motivation. If the pull request completes an issue, put `Closes #N` on its own line at the end of this section. For related work that does not complete the issue, use a non-closing reference such as `Related to #N`.
+- **Summary:** explain the purpose and motivation. If the pull request completes an issue, put `Closes #N` on its own line at the end of this section. For related work that does not complete the issue, use `Refs: #N` as a non-closing reference.
 - **Changes:** describe the main changes.
 - **Verification:** identify the checks actually performed and their results, plus relevant checks not performed and the reasons.
 
@@ -122,6 +122,8 @@ Use an English Conventional Commits title and write the pull request body in Eng
 The `PR Title` workflow validates the title's structure and 100-character limit and warns above the recommended 72 characters. Editing the title triggers a fresh check. Review the wording and scope in the pull request, and verify the final squash commit message before merging.
 
 Before requesting review, check the complete diff and provide a stable review target. Maintainers arrange an independent review of their own changes before pushing them for public review. When an agent implements a change, perform that review in a separate context. Contributors are not required to use an AI tool. If a review identifies problems, address them with follow-up commits and repeat the relevant checks. Substantive changes, including conflict resolution, require renewed review when appropriate.
+
+The Kit is trialing CodeRabbit for optional feedback on public pull requests. Follow the usual independent review process and required CI checks. To start a CodeRabbit review manually, select **Trigger review** in the CodeRabbit status comment when available, or post `@coderabbitai review` as a pull request comment.
 
 For unpublished branches, rebasing or amending is acceptable when useful. On published or shared branches, prefer additional commits and merge changes from `main` when an update is needed. Avoid force-pushing or rewriting shared history.
 
