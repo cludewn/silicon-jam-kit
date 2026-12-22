@@ -113,7 +113,7 @@ Each pull request should address a coherent, independently reviewable change. In
 
 Use the pull request template:
 
-- **Summary:** explain the purpose and motivation. If the pull request completes an issue, put `Closes #N` on its own line at the end of this section. For related work that does not complete the issue, use a non-closing reference such as `Related to #N`.
+- **Summary:** explain the purpose and motivation. If the pull request completes an issue, put `Closes #N` on its own line at the end of this section. For related work that does not complete the issue, use `Refs: #N` as a non-closing reference.
 - **Changes:** describe the main changes.
 - **Verification:** identify the checks actually performed and their results, plus relevant checks not performed and the reasons.
 
