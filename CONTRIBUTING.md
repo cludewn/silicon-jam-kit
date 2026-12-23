@@ -41,12 +41,19 @@ When you add or change dependencies, include the updated `pnpm-lock.yaml` in the
 
 - `pnpm lint` runs ESLint with type-aware rules for Kit TypeScript. Warnings fail the check.
 - `pnpm format` applies Prettier formatting. `pnpm format:check` checks the same files without writing changes.
-- `pnpm typecheck` runs two strict TypeScript checks with no output files. The CLI, tests, and Vitest config use Node.js types. Other source files, including core, use ECMAScript standard types.
+- `pnpm typecheck` checks three strict TypeScript projects without emitting files. Core uses ECMAScript standard types. The CLI, tests, and Vitest config use Node.js types. Web has a separate project with DOM, React, and Vite types.
 - `pnpm test` runs `*.test.ts` and `*.spec.ts` under `src/` and `tests/` once. `pnpm test:watch` reruns affected tests as files change.
 - `pnpm test:coverage` runs the tests once and reports V8 coverage for Kit source under `src/` in `coverage/`, with no minimum thresholds.
-- `pnpm check` runs lint, the format check, and type checking in that order.
+- `pnpm check` runs lint, the format check, type checking, and tests in that order.
+- `pnpm build` compiles the M1 prototype into `dist/`. Separately, `pnpm verify:package` builds it, inspects the npm tarball, installs it in a temporary consumer, and tests the generated site in Chromium. See [package verification](docs/package-ssg.md) for Linux and WSL prerequisites and limitations.
 
-The `CI` workflow runs `pnpm install --frozen-lockfile` and `pnpm check` on GitHub-hosted Linux, Windows, and macOS runners for pushes to `main` and pull requests targeting `main`. Each OS reports its own result. Maintainers verify the check names and reporting source on GitHub before requiring any checks in a ruleset.
+The `CI` workflow runs on pushes to `main` and pull requests targeting `main`. Each of the following jobs starts with `pnpm install --frozen-lockfile` after tool setup.
+
+- `Static Checks` runs `pnpm lint`, `pnpm format:check`, and `pnpm typecheck` on Linux, Windows, and macOS.
+- `Test` runs `pnpm test` on the same three operating systems. Each matrix reports a separate result per OS.
+- `Build` installs Chromium headless shell and its system dependencies on Linux, then runs `pnpm verify:package`, which includes `pnpm build`.
+
+Maintainers verify the check names and reporting source on GitHub before requiring any checks in a ruleset.
 
 The `Dependency Review` job runs for pull requests targeting `main` and fails if a new dependency has a known vulnerability rated moderate or higher. The CodeQL advanced setup scans the Kit's JavaScript and TypeScript on pushes to `main`, pull requests targeting `main`, and weekly. The scan requires no build or project dependency installation. Confirm that CodeQL default setup is inactive before using advanced setup. Add the Dependency Review requirement and CodeQL merge protection only after verifying successful checks and CodeQL result uploads on GitHub.
 
@@ -54,11 +61,11 @@ Dependabot checks pnpm dependencies and GitHub Actions weekly. It groups routine
 
 Dependabot's weekly version updates include SHA-pinned GitHub Actions. GitHub currently generates no Dependabot alerts for these Actions. Alongside alert-driven security updates, check upstream security advisories and update pinned SHAs as needed.
 
-The TypeScript project that checks core rejects standard Node.js and DOM declarations loaded through another file. When Web needs DOM or React types, give Web its own TypeScript project and keep those declarations out of core's project.
+The TypeScript project that checks core rejects Node.js, DOM, and React declarations even when loaded through another file.
 
 The checks exclude `.local/`, dependency directories, generated output such as `coverage/` and `dist/`, and competition entries under `jams/`. Prettier also skips the generated pnpm lockfile. ESLint resolves relative module paths from the importing file to check Kit layer boundaries. It applies the same restrictions to static imports, re-exports, import types, and dynamic imports with literal paths. Core also has restrictions on runtime-specific modules and globals.
 
-`pnpm test` and `pnpm test:coverage` exit with an error when no tests are found. Add `pnpm test` to `pnpm check` when the first Kit tests are introduced. Build and application scripts will be added when the corresponding features are implemented.
+`pnpm test` and `pnpm test:coverage` exit with an error when no tests are found. The coverage report measures Kit source under `src/` exercised by Vitest. It excludes the separate tarball and browser checks.
 
 ## Development workflow
 

@@ -27,8 +27,10 @@ Use TypeScript with strict checking and ESM, pnpm with a committed lockfile, and
 ## Validation
 
 - Use the Node.js and pnpm versions pinned in `package.json`. Follow [Development setup](CONTRIBUTING.md#development-setup), verify both tool versions, and run `pnpm install --frozen-lockfile` for setup and dependency verification.
-- Use `pnpm check` to run the static checks `pnpm lint`, `pnpm format:check`, and `pnpm typecheck`. Use `pnpm format` to apply formatting when it is in scope.
-- Use `pnpm test`, `pnpm test:watch`, and `pnpm test:coverage` to run, watch, and measure tests. The one-shot test commands exit with an error when no tests are found. Add `pnpm test` to `pnpm check` when the first Kit tests are introduced. See [Quality checks](CONTRIBUTING.md#quality-checks).
+- Use `pnpm check` to run `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, and `pnpm test`. Use `pnpm format` to apply formatting when it is in scope.
+- On Linux, Windows, and macOS, CI runs lint, format, and type checks in `Static Checks` and `pnpm test` in `Test`. The Linux `Build` job runs `pnpm verify:package`, which includes `pnpm build` and Chromium verification.
+- Use `pnpm test:watch` and `pnpm test:coverage` to watch and measure tests. The one-shot test commands fail when no tests are found. See [Quality checks](CONTRIBUTING.md#quality-checks).
+- For the M1 distribution prototype, `pnpm build` emits files into `dist/`. Follow the [package verification procedure](docs/package-ssg.md) to run `pnpm verify:package` in Linux or WSL. Keep generated output and tarballs out of Git.
 - Report the commands actually executed, results, and any omitted verification with reasons. Do not weaken checks, tests, or authorization to obtain a passing result.
 
 ## Security

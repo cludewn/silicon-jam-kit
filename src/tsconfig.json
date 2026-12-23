@@ -7,6 +7,7 @@
   "include": ["**/*.ts"],
   "exclude": [
     "cli",
+    "web",
     "**/*.test.ts",
     "**/*.spec.ts",
     "**/.local",
