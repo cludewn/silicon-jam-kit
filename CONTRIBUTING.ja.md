@@ -41,12 +41,19 @@ npm exec --yes --package=pnpm@12.30.1 -- pnpm install --frozen-lockfile
 
 - `pnpm lint` はKitのTypeScriptに型情報を使ったESLintルールを適用します。警告がある場合もチェックは失敗します。
 - `pnpm format` はPrettierで整形します。`pnpm format:check` は同じファイルを変更せずに検査します。
-- `pnpm typecheck` はTypeScriptのstrictモードで型検査を2回実行し、ファイルを出力しません。CLI、テスト、Vitest設定にはNode.jsの型を使用し、coreを含むその他のソースにはECMAScript標準の型を使用します。
+- `pnpm typecheck` は3つのTypeScriptプロジェクトをstrictモードで型検査し、ファイルを出力しません。coreはECMAScript標準の型、CLI、テスト、Vitest設定はNode.jsの型を使用します。Webは独立したプロジェクトでDOM、React、Viteの型を使用します。
 - `pnpm test` は `src/` と `tests/` の `*.test.ts`、`*.spec.ts` を一度実行します。`pnpm test:watch` はファイル変更時に影響を受けるテストを再実行します。
 - `pnpm test:coverage` はテストを一度実行し、`src/` のKitソースに対するV8カバレッジを `coverage/` に出力します。最低閾値は設定していません。
-- `pnpm check` はLint、整形チェック、型検査をこの順に実行します。
+- `pnpm check` はLint、整形チェック、型検査、テストをこの順に実行します。
+- `pnpm build` はM1の実証用コードを `dist/` にコンパイルします。別途 `pnpm verify:package` でビルド、npm tarballの検査、一時的な利用側リポジトリへのインストール、Chromiumによる生成サイトの検証を行います。LinuxとWSLでの前提条件と制約は[配布物検証](docs/package-ssg.md)を参照してください。
 
-`CI` ワークフローは、`main` へのpushと `main` を対象とするPull Requestで、GitHubホストのLinux、Windows、macOSランナー上で `pnpm install --frozen-lockfile` と `pnpm check` を実行します。結果はOSごとに報告されます。メンテナはRulesetでチェックを必須化する前に、GitHub上でチェック名と発行元を確認します。
+`CI` ワークフローは、`main` へのpushと `main` を対象とするPull Requestで実行されます。以下の各ジョブはツールの準備後に `pnpm install --frozen-lockfile` を実行します。
+
+- `Static Checks` はLinux、Windows、macOSで `pnpm lint`、`pnpm format:check`、`pnpm typecheck` を実行します。
+- `Test` は同じ3つのOSで `pnpm test` を実行します。両ジョブの結果はそれぞれOSごとに報告されます。
+- `Build` はLinuxでChromiumのヘッドレスシェルと必要なシステム依存関係をインストールし、`pnpm build` を含む `pnpm verify:package` を実行します。
+
+メンテナはRulesetでチェックを必須化する前に、GitHub上でチェック名と発行元を確認します。
 
 `Dependency Review` ジョブは `main` を対象とするPull Requestで実行され、新たな依存関係に深刻度Moderate以上の既知の脆弱性があれば失敗します。CodeQLのAdvanced setupは、`main` へのpush、`main` を対象とするPull Request、週次スケジュールでKitのJavaScriptとTypeScriptをスキャンします。スキャンにビルドやプロジェクトの依存関係のインストールは不要です。Advanced setupを使用する前に、CodeQLのDefault setupが無効であることを確認してください。Dependency Reviewの必須化とCodeQLのマージ保護は、GitHub上でチェックの成功とCodeQL解析結果のアップロードを確認した後に設定してください。
 
@@ -54,11 +61,11 @@ Dependabotはpnpmの依存関係とGitHub Actionsを週次で確認します。�
 
 SHAで固定したGitHub ActionsもDependabotの週次バージョン更新の対象です。GitHubの現行仕様では、これらのActionsに対するDependabot alertsは生成されません。アラートを起点とするセキュリティ更新に加えて上流のセキュリティ情報も確認し、必要に応じて固定SHAを更新してください。
 
-coreを検査するTypeScriptプロジェクトでは、他のファイルを経由して読み込まれた標準のNode.js型・DOM型も検出し、型検査を失敗させます。WebにDOM型やReact型を導入する際はWeb用のTypeScriptプロジェクトを分け、それらの型をcoreのプロジェクトに含めないでください。
+coreを検査するTypeScriptプロジェクトでは、他のファイルを経由して読み込まれた場合もNode.js、DOM、Reactの型宣言を検出し、型検査を失敗させます。
 
 検査対象から `.local/`、依存関係ディレクトリ、`coverage/` や `dist/` などの生成物、`jams/` 以下の競技作品を除外します。Prettierはpnpmが生成するlockfileも除外します。ESLintは参照元ファイルの位置から相対パスを解決し、Kitのレイヤー間の依存方向を検査します。静的import、再エクスポート、import型、リテラルでパスを指定した動的importに共通の制約を適用します。coreでは実行環境固有のモジュールやグローバルも制限します。
 
-`pnpm test` と `pnpm test:coverage` はテストが見つからない場合にエラーで終了します。Kitに最初のテストを追加する際に、`pnpm check` に `pnpm test` を組み込みます。ビルドとアプリケーションのスクリプトは対応する機能の実装時に追加します。
+`pnpm test` と `pnpm test:coverage` はテストが見つからない場合にエラーで終了します。カバレッジの計測対象はVitestのテストです。tarballとブラウザの検証はVitestの外で別途実行します。
 
 ## 開発手順
 

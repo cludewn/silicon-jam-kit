@@ -31,7 +31,7 @@ jobs:
     name: Static Checks (${{ matrix.os }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
-    strategy:
+    strategy: &platforms
       fail-fast: false
       matrix:
         include:
@@ -43,24 +43,55 @@ jobs:
             runner: macos-latest
 
     steps:
-      - name: Check out the repository
+      - &checkout
+        name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Node.js
+      - &setup-node
+        name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
           package-manager-cache: false
 
-      - name: Set up pnpm
+      - &setup-pnpm
+        name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           cache: false
 
-      - name: Install dependencies
+      - &install
+        name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run lint, format, and type checks
-        run: pnpm check
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy: *platforms
+    steps:
+      - *checkout
+      - *setup-node
+      - *setup-pnpm
+      - *install
+      - run: pnpm test
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *setup-node
+      - *setup-pnpm
+      - *install
+      - name: Install Chromium headless shell and system dependencies
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Build and verify the packed Kit in a temporary consumer
+        run: pnpm verify:package

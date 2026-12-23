@@ -40,6 +40,13 @@ if (config) {
       file.isDeclarationFile &&
       /[\\/]node_modules[\\/]@types[\\/]node[\\/]/.test(file.fileName),
   );
+  const reactTypes = sourceFiles.find(
+    (file) =>
+      file.isDeclarationFile &&
+      /[\\/]node_modules[\\/]@types[\\/]react(?:-dom)?[\\/]/.test(
+        file.fileName,
+      ),
+  );
   const domTypes = sourceFiles.find(
     (file) =>
       program.isSourceFileDefaultLibrary(file) &&
@@ -49,6 +56,7 @@ if (config) {
   for (const [name, file] of [
     ["Node.js (@types/node)", nodeTypes],
     ["DOM", domTypes],
+    ["React", reactTypes],
   ]) {
     if (!file) continue;
     process.stderr.write(

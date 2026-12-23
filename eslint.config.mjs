@@ -4,7 +4,12 @@ import prettier from "eslint-config-prettier/flat";
 import tseslint from "typescript-eslint";
 import moduleBoundaries from "./scripts/eslint/module-boundaries.mjs";
 
-const kitTypeScript = ["src/**/*.ts", "tests/**/*.ts", "vitest.config.ts"];
+const kitTypeScript = [
+  "src/**/*.ts",
+  "src/web/**/*.tsx",
+  "tests/**/*.ts",
+  "vitest.config.ts",
+];
 const nodeTypeScript = [
   "src/cli/**/*.ts",
   "src/**/*.{test,spec}.ts",
@@ -29,13 +34,19 @@ export default defineConfig(
     },
   },
   {
+    files: ["src/web/**/*.{ts,tsx}"],
+    languageOptions: {
+      parserOptions: { project: "./src/web/tsconfig.json" },
+    },
+  },
+  {
     files: nodeTypeScript,
     languageOptions: {
       parserOptions: { project: "./tsconfig.json" },
     },
   },
   {
-    files: ["src/{core,cli,web}/**/*.ts"],
+    files: ["src/{core,cli,web}/**/*.{ts,tsx}"],
     plugins: { kit: { rules: { "module-boundaries": moduleBoundaries } } },
     rules: { "kit/module-boundaries": "error" },
   },
