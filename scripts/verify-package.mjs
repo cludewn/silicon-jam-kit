@@ -182,6 +182,14 @@ try {
   await rename(output, join(consumer, "first-site"));
 
   const assertUntouched = await plantTraps();
+  run("pnpm", ["jam", "probe", base]);
+  assertUntouched();
+  await rename(output, join(consumer, "standalone-site"));
+
+  // Let Vite discover the consumer workspace above the temporary build root.
+  await writeFile(join(consumer, "pnpm-workspace.yaml"), "packages: []\n");
+  env.TMPDIR = join(consumer, "tmp");
+  await mkdir(env.TMPDIR);
   process.stdout.write(run("pnpm", ["jam", "probe", base]) + "\n");
   assertUntouched();
   await verifySite(output, base, rows);

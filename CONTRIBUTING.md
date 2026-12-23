@@ -65,7 +65,7 @@ The TypeScript project that checks core rejects Node.js, DOM, and React declarat
 
 The checks exclude `.local/`, dependency directories, generated output such as `coverage/` and `dist/`, and competition entries under `jams/`. Prettier also skips the generated pnpm lockfile. ESLint resolves relative module paths from the importing file to check Kit layer boundaries. It applies the same restrictions to static imports, re-exports, import types, and dynamic imports with literal paths. Core also has restrictions on runtime-specific modules and globals.
 
-`pnpm test` and `pnpm test:coverage` exit with an error when no tests are found. Coverage measures the Vitest suite. The separate tarball and browser checks run outside Vitest.
+`pnpm test` and `pnpm test:coverage` exit with an error when no tests are found. The coverage report measures Kit source under `src/` exercised by Vitest. It excludes the separate tarball and browser checks.
 
 ## Development workflow
 

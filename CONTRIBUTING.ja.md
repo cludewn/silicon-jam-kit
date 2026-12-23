@@ -65,7 +65,7 @@ coreを検査するTypeScriptプロジェクトでは、他のファイルを経
 
 検査対象から `.local/`、依存関係ディレクトリ、`coverage/` や `dist/` などの生成物、`jams/` 以下の競技作品を除外します。Prettierはpnpmが生成するlockfileも除外します。ESLintは参照元ファイルの位置から相対パスを解決し、Kitのレイヤー間の依存方向を検査します。静的import、再エクスポート、import型、リテラルでパスを指定した動的importに共通の制約を適用します。coreでは実行環境固有のモジュールやグローバルも制限します。
 
-`pnpm test` と `pnpm test:coverage` はテストが見つからない場合にエラーで終了します。カバレッジの計測対象はVitestのテストです。tarballとブラウザの検証はVitestの外で別途実行します。
+`pnpm test` と `pnpm test:coverage` はテストが見つからない場合にエラーで終了します。`pnpm test:coverage` はVitestのテストが `src/` 以下のKitソースをどの程度実行したかを計測します。別途実行するtarballとブラウザの検証は計測に含まれません。
 
 ## 開発手順
 
