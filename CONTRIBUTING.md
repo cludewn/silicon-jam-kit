@@ -130,7 +130,7 @@ The `PR Title` workflow validates the title's structure and 100-character limit 
 
 Before requesting review, check the complete diff and provide a stable review target. Maintainers arrange an independent review of their own changes before pushing them for public review. When an agent implements a change, perform that review in a separate context. Contributors are not required to use an AI tool. If a review identifies problems, address them with follow-up commits and repeat the relevant checks. Substantive changes, including conflict resolution, require renewed review when appropriate.
 
-The Kit is trialing CodeRabbit for optional feedback on public pull requests. Follow the usual independent review process and required CI checks. To start a CodeRabbit review manually, select **Trigger review** in the CodeRabbit status comment when available, or post `@coderabbitai review` as a pull request comment.
+You can use CodeRabbit for an optional supplementary review of public pull requests in the Kit repository. Follow the usual independent review process and required CI checks. To start a CodeRabbit review manually, select **Trigger review** in the CodeRabbit status comment when available, or post `@coderabbitai review` as a pull request comment.
 
 For unpublished branches, rebasing or amending is acceptable when useful. On published or shared branches, prefer additional commits and merge changes from `main` when an update is needed. Avoid force-pushing or rewriting shared history.
 
