@@ -46,7 +46,24 @@ Accepted merge (start, work) 7543001c395b599a1f05fab0f26c83406afb1cb3
 
 ### Review regressions
 
-Run the paired cases with `node --test --test-name-pattern='^(Git control|guarded):' tests/worktree-lifecycle.ts`. Each control deliberately bypasses the guard in a separate disposable repository. Against the original inspection code all four guarded cases failed with a missing expected exception. The old checks allowed the first three switches and the fourth removal. All eight cases now pass.
+Run the paired cases in Bash from the Kit root. On Node.js 26.15.1 a filter matching no test names still exits 0 and reports the file as one passing test. The following check prints the TAP report and exits 0 only if Node succeeds and all eight cases pass, four per group.
+
+```bash
+(
+  set -o pipefail
+  node --test --test-reporter=tap --test-name-pattern='^(Git control|guarded):' tests/worktree-lifecycle.ts |
+    awk '
+      { print }
+      /^ok [0-9]+ - Git control:/ { controls++ }
+      /^ok [0-9]+ - guarded:/ { guarded++ }
+      /^# tests 8$/ { total = 1 }
+      /^# pass 8$/ { passed = 1 }
+      END { exit !(controls == 4 && guarded == 4 && total && passed) }
+    '
+)
+```
+
+Each control deliberately bypasses the guard in a separate disposable repository. Against the original inspection code all four guarded cases failed with a missing expected exception. The old checks allowed the first three switches and the fourth removal. All eight cases now pass.
 
 | Case                     | Git control on this host                                                                                                                                                                                   | Revised fixture                                                                                                                                                                                 |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
