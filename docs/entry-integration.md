@@ -55,7 +55,9 @@ All **8 of 8 original commits** remained reachable from the published commit. Th
 
 ### Worktree and retry regressions
 
-All five new cases failed against the integration function at `769172ff21f6000266a94ff2a55cbd15d8c0229f`. In the first three, a local file containing `keep me` matched a rule in `.git/info/exclude`. Plain `git status --porcelain` reported no changes. The expected tree still matched after Git overwrote the file, so the tree check alone could not detect the loss.
+All five new cases failed before the fix. An independent review also reproduced these results. The pre-fix commit `769172ff21f6000266a94ff2a55cbd15d8c0229f` was a local commit that was never published and cannot be fetched from the public repository.
+
+In the first three cases, a local file containing `keep me` matched a rule in `.git/info/exclude`. Plain `git status --porcelain` reported no changes. The expected tree still matched after Git overwrote the file, so the tree check alone could not detect the loss.
 
 | Operation                                                   | Before the fix                                         | After the fix                                                                                                                                    |
 | ----------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
