@@ -106,7 +106,7 @@ Run the Pages cases **before** merging the submission. After the operator PR cha
 
 ### Submission
 
-In the prepared local directory use an exact copy of the reviewed trusted main files including `base.txt`. Supply `GITHUB_REPOSITORY` and a scoped read-only `GH_TOKEN` for contents, PRs and Actions through the environment. Never print the token. Keep a local `pin.json` outside the repository. Set `PIN` to its absolute path.
+In the prepared local directory use an exact copy of the reviewed trusted main files including `base.txt`. Supply `GITHUB_REPOSITORY` and a scoped read-only `GH_TOKEN` for contents, PRs and Actions through the environment. Never print the token. Keep a local `pin.json` outside the repository. Run `export PIN=/absolute/path/to/pin.json` with its actual path before starting Node.js.
 
 | Fields                 | Operator source                                                              |
 | ---------------------- | ---------------------------------------------------------------------------- |

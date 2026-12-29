@@ -333,6 +333,10 @@ test("only runs that rebuild share the publication group", () => {
     ),
   );
   assert.ok(yaml.includes("build: if: >- " + eligible + " runs-on:"));
+  assert.match(
+    yaml.split(" deploy: ")[1] ?? "",
+    /uses: actions\/checkout@\S+ (?:# \S+ )?with: ref: \$\{\{ needs\.build\.outputs\.main \}\} /,
+  );
   assert.ok(
     yaml.includes(
       "pull_request_target: types: [opened, reopened, synchronize, closed, edited] workflow_dispatch:",
