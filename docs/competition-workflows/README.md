@@ -1,5 +1,7 @@
 # Competition workflow experiment
 
+> [Safety follow-up](safety.md) covers the additional local checks and proposed replay. The record and files below describe the original experiment.
+
 [Issue #13](https://github.com/cludewn/silicon-jam-kit/issues/13) tested trusted validation and publication in [silicon-jam-lab](https://github.com/cludewn/silicon-jam-lab) on 2026-12-23. All times below are UTC. The two workflows are inert in this directory.
 
 The prototype does not yet meet the acceptance and publication requirements. Trusted main code reported results to the intended commits and published a project site. Two safety properties still need work. A different PR could inherit a passing required status, and a queued Pages update could disappear even when stale publication was correctly blocked. No production mechanism is selected here.

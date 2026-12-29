@@ -1,0 +1,119 @@
+--- a/.github/workflows/submission.yml
++++ b/.github/workflows/submission.yml
+@@ -51,3 +51,6 @@
+   validate:
++    name: >-
++      validate ${{ github.event.number }} ${{ github.event.pull_request.base.sha }}
++      ${{ github.event.pull_request.head.sha }} ${{ github.workflow_sha }}
+     needs: pending
+     runs-on: ubuntu-latest
+@@ -64,3 +67,4 @@
+       - run: pnpm install --frozen-lockfile --ignore-scripts
+-      - run: node probe.mjs validate
++      - name: Validate fixture
++        run: node probe.mjs validate
+         env:
+--- a/.github/workflows/pages.yml
++++ b/.github/workflows/pages.yml
+@@ -13,3 +13,7 @@
+ concurrency:
+-  group: lab-pages
++  # Only first attempts on main can displace a pending refresh.
++  group: >-
++    ${{ github.ref == 'refs/heads/main' && github.event.repository.default_branch == 'main' &&
++    github.run_attempt == 1 && 'lab-pages' ||
++    format('lab-pages-skip-{0}-{1}', github.run_id, github.run_attempt) }}
+   cancel-in-progress: false
+@@ -19,8 +23,5 @@
+     if: >-
+       github.ref == 'refs/heads/main' && github.event.repository.default_branch == 'main' &&
+-      github.run_attempt == 1 &&
+-      (github.event_name != 'pull_request_target' ||
+-      (github.event.pull_request.head.repo.full_name == github.repository &&
+-      github.event.pull_request.head.ref == 'work/001/blue/01'))
++      github.run_attempt == 1
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+@@ -30,2 +31,3 @@
+     outputs:
++      main: ${{ steps.source.outputs.commit }}
+       snapshot: ${{ steps.collect.outputs.snapshot }}
+@@ -34,6 +36,6 @@
+         run: echo "$GITHUB_EVENT_NAME $GITHUB_REF $GITHUB_SHA $WORKFLOW_SHA"
+-      - &checkout
++      - id: source
+         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+-          ref: ${{ github.sha }}
++          ref: refs/heads/main
+           persist-credentials: false
+@@ -52,2 +54,3 @@
+           GH_TOKEN: ${{ github.token }}
++          PAGES_MAIN: ${{ steps.source.outputs.commit }}
+       - name: Generate the project site
+@@ -75,3 +78,6 @@
+     steps:
+-      - *checkout
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          ref: ${{ needs.build.outputs.main }}
++          persist-credentials: false
+       - *node
+@@ -81,3 +87,4 @@
+           GH_TOKEN: ${{ github.token }}
++          PAGES_MAIN: ${{ needs.build.outputs.main }}
+           EXPECTED: ${{ needs.build.outputs.snapshot }}
+       - id: publish
+--- a/probe.mjs
++++ b/probe.mjs
+@@ -26,2 +26,2 @@
+-async function api(path, body) {
++async function api(path, body, version = "2026-03-10") {
+   const res = await globalThis.fetch(
+@@ -34,3 +34,3 @@
+         "Content-Type": "application/json",
+-        "X-GitHub-Api-Version": "2026-03-10",
++        "X-GitHub-Api-Version": version,
+       },
+@@ -48,7 +48,7 @@
+-async function currentMain() {
++async function currentMain(expected = env.GITHUB_SHA) {
+   const main = await api("/git/ref/heads/main");
+   requireThat(
+     env.GITHUB_REF === "refs/heads/main" &&
+       env.WORKFLOW_SHA === sha(env.GITHUB_SHA) &&
+-      main.object.sha === env.GITHUB_SHA,
++      main.object.sha === sha(expected),
+     "Stale or unexpected main",
+@@ -152,3 +152,7 @@
+   const { pr, submission } = await currentPull();
++  return validateFixture(pr, submission);
++}
++
++export async function validateFixture(pr, submission) {
+   const base = pr.base.sha;
+   if (submission) requireThat(base === accepted(), "Entry moved");
+@@ -209,2 +213,3 @@
+   }
++  return sha(head.tree.sha);
+ }
+@@ -240,3 +245,13 @@
+-  await currentMain();
+-  return { main: env.GITHUB_SHA, base: accepted(), records };
++  const main = sha(env.PAGES_MAIN ?? env.GITHUB_SHA);
++  if (main !== env.WORKFLOW_SHA) {
++    // A queued event can predate the checkout. Do not mix workflow revisions.
++    const path = ".github/workflows/pages.yml";
++    const old = await api("/contents/" + path + "?ref=" + sha(env.WORKFLOW_SHA));
++    requireThat(
++      old.encoding === "base64" && Buffer.from(old.content, "base64").equals(readFileSync(path)),
++      "Pages workflow changed",
++    );
++  }
++  await currentMain(main);
++  return { main, base: accepted(), records };
+ }
+@@ -275,2 +290,2 @@
+-export { run };
++export { run, api, sha, entry, work };
+ if (import.meta.main) await run(process.argv[2]);
