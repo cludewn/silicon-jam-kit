@@ -15,6 +15,9 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve, sep } from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+import { build } from "vite";
 import { verifySite } from "./verify-site.mjs";
 
 const kit = resolve(import.meta.dirname, "..");
@@ -55,7 +58,7 @@ function pack() {
   for (const path of manifest.files) {
     assert.match(
       path,
-      /^dist\/(cli|core|web(?:\/app)?)\/[\w-]+(?:\.[\w-]+)*\.(js|css)$/,
+      /^(?:dist\/(?:cli|core|web(?:\/app)?)\/[\w-]+(?:\.[\w-]+)*\.(?:js|css)|dist\/core\/[\w-]+(?:\.generated)?\.d\.ts|schemas\/[a-z]+\.schema\.json)$/,
     );
   }
   const args = [
@@ -77,6 +80,91 @@ function pack() {
     `${packed.filename} (${packed.size} bytes)\n${files.join("\n")}\n`,
   );
   return packed.filename;
+}
+
+async function verifyContracts() {
+  // Only the packed Kit is installed in the consumer. The verifier supplies
+  // the compiler and bundler, with no checkout aliases or consumer config.
+  const entry = join(consumer, "contracts.ts");
+  await writeFile(
+    entry,
+    `
+    import { parseDocument, validateDocument, type Config } from "${manifest.name}/validation";
+    const data: Config = {schemaVersion: 1, name: "競技", people: []};
+    const result = validateDocument("config", data);
+    if (!result.ok) throw new Error("Valid config rejected");
+    const version: 1 = result.value.schemaVersion;
+    // @ts-expect-error The version is a literal in the generated declaration.
+    const wrong: Config = {...data, schemaVersion: 2};
+    export const results = [
+      version,
+      parseDocument("config", JSON.stringify(data)),
+      validateDocument("config", wrong),
+      validateDocument("config", {...data, people: null}),
+      parseDocument("config", '{"name":"a","name":"b"}'),
+    ];
+  `,
+  );
+  run(process.execPath, [
+    fileURLToPath(import.meta.resolve("typescript/bin/tsc")),
+    "--ignoreConfig",
+    "--noEmit",
+    "--strict",
+    "--module",
+    "NodeNext",
+    "--lib",
+    "ES2024",
+    entry,
+  ]);
+  const schemas = manifest.files.filter((path) => path.startsWith("schemas/"));
+  assert.equal(schemas.length, 9);
+  const nodeResults = JSON.parse(
+    run(process.execPath, [
+      "--input-type=module",
+      "-e",
+      `
+    import { results } from "./contracts.ts";
+    for (const path of ${JSON.stringify(schemas)}) {
+      const {default: schema} = await import("${manifest.name}/" + path, {with: {type:"json"}});
+      if (!schema.$id.endsWith("/" + path.split("/").pop())) throw new Error(path);
+    }
+    console.log(JSON.stringify(results));
+  `,
+    ]),
+  );
+  assert.equal(nodeResults[0], 1);
+  assert.equal(nodeResults[1].ok, true);
+  assert.deepEqual(
+    nodeResults.slice(2).map((result) => result.errors[0].code),
+    ["unsupported-schema-version", "schema-violation", "duplicate-key"],
+  );
+  await build({
+    root: consumer,
+    configFile: false,
+    envFile: false,
+    logLevel: "error",
+    build: {
+      lib: {
+        entry,
+        name: "Contracts",
+        formats: ["iife"],
+        fileName: () => "contracts.js",
+      },
+      outDir: "bundle",
+    },
+  });
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.route("**/*", (route) => route.abort());
+    await page.addScriptTag({ path: join(consumer, "bundle/contracts.js") });
+    assert.deepEqual(await page.evaluate("Contracts.results"), nodeResults);
+  } finally {
+    await browser.close();
+  }
+  process.stdout.write(
+    "Verified schemas, declarations and Node/Chromium validation.\n",
+  );
 }
 
 async function plantTraps() {
@@ -160,6 +248,7 @@ try {
     assert.equal(existsSync(join(consumer, "node_modules", name)), false);
   }
 
+  await verifyContracts();
   const input = join(consumer, "probe.json");
   const output = join(consumer, "probe-site");
   for (const character of ["\ud800", "\udfff", "\0", "\r", "\r\n"]) {

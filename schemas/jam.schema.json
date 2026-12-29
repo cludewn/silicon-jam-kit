@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cludewn/silicon-jam-kit/schemas/v1/jam.schema.json",
+  "title": "Jam",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "$ref": "common.schema.json#/$defs/schemaVersion"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/jamId"
+    },
+    "kitVersion": {
+      "$ref": "common.schema.json#/$defs/text"
+    },
+    "rulesVersion": {
+      "$ref": "common.schema.json#/$defs/positiveInteger"
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["one-shot", "autonomous", "playtest", "twist", "custom"]
+    },
+    "challenge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "$ref": "common.schema.json#/$defs/localizedText"
+        },
+        "description": {
+          "$ref": "common.schema.json#/$defs/localizedText"
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/localizedText"
+          }
+        }
+      },
+      "required": ["title", "description"]
+    },
+    "languages": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default": {
+          "$ref": "common.schema.json#/$defs/languageTag"
+        },
+        "prompt": {
+          "$ref": "common.schema.json#/$defs/languageTag"
+        },
+        "chat": {
+          "$ref": "common.schema.json#/$defs/languageTag"
+        },
+        "git": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "commit": {
+              "$ref": "common.schema.json#/$defs/languageTag"
+            },
+            "pullRequest": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "title": {
+                  "$ref": "common.schema.json#/$defs/languageTag"
+                },
+                "body": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "$ref": "common.schema.json#/$defs/languageTag"
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                }
+              },
+              "required": ["title", "body"]
+            }
+          },
+          "required": ["commit", "pullRequest"]
+        },
+        "publication": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "primary": {
+              "$ref": "common.schema.json#/$defs/languageTag"
+            },
+            "translations": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "$ref": "common.schema.json#/$defs/languageTag"
+              },
+              "uniqueItems": true
+            }
+          },
+          "required": ["primary", "translations"]
+        }
+      },
+      "required": ["default", "prompt", "chat", "git", "publication"]
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/agentProfile"
+      },
+      "minItems": 1
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "title": "Stage",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/stageId"
+              },
+              "timeLimitMinutes": {
+                "$ref": "common.schema.json#/$defs/positiveInteger"
+              },
+              "deadline": {
+                "$ref": "common.schema.json#/$defs/utcDateTime"
+              },
+              "after": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["feedback", "twist"]
+                },
+                "uniqueItems": true
+              },
+              "type": {
+                "type": "string",
+                "enum": ["prototype", "development", "refinement", "adaptation"]
+              },
+              "objective": {
+                "$ref": "common.schema.json#/$defs/localizedText"
+              }
+            },
+            "required": ["id", "type"]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/stageId"
+              },
+              "timeLimitMinutes": {
+                "$ref": "common.schema.json#/$defs/positiveInteger"
+              },
+              "deadline": {
+                "$ref": "common.schema.json#/$defs/utcDateTime"
+              },
+              "after": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["feedback", "twist"]
+                },
+                "uniqueItems": true
+              },
+              "type": {
+                "const": "custom"
+              },
+              "objective": {
+                "$ref": "common.schema.json#/$defs/localizedText"
+              }
+            },
+            "required": ["id", "type", "objective"]
+          }
+        ]
+      },
+      "minItems": 1
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "title": "Entry",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/identifier"
+          },
+          "agentId": {
+            "$ref": "common.schema.json#/$defs/identifier"
+          },
+          "operatorId": {
+            "$ref": "common.schema.json#/$defs/identifier"
+          },
+          "model": {
+            "$ref": "common.schema.json#/$defs/text"
+          },
+          "reasoningEffort": {
+            "$ref": "common.schema.json#/$defs/text"
+          },
+          "executionNotes": {
+            "$ref": "common.schema.json#/$defs/text"
+          },
+          "chatLanguage": {
+            "$ref": "common.schema.json#/$defs/languageTag"
+          }
+        },
+        "required": ["id", "agentId", "operatorId"]
+      },
+      "minItems": 1
+    },
+    "judging": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "judges": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "$ref": "common.schema.json#/$defs/identifier"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "weights": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "theme": {
+              "$ref": "common.schema.json#/$defs/weight"
+            },
+            "creativity": {
+              "$ref": "common.schema.json#/$defs/weight"
+            },
+            "experience": {
+              "$ref": "common.schema.json#/$defs/weight"
+            },
+            "execution": {
+              "$ref": "common.schema.json#/$defs/weight"
+            }
+          },
+          "required": ["theme", "creativity", "experience", "execution"]
+        }
+      },
+      "required": ["judges", "weights"]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "kitVersion",
+    "rulesVersion",
+    "mode",
+    "challenge",
+    "languages",
+    "agents",
+    "stages",
+    "entries",
+    "judging"
+  ]
+}

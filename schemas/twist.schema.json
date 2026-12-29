@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cludewn/silicon-jam-kit/schemas/v1/twist.schema.json",
+  "title": "Twist",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "$ref": "common.schema.json#/$defs/schemaVersion"
+    },
+    "description": {
+      "$ref": "common.schema.json#/$defs/localizedText"
+    }
+  },
+  "required": ["schemaVersion", "description"]
+}
