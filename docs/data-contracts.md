@@ -85,6 +85,8 @@ Agent profile URLs, including Jam snapshots, receive a URI format check and an H
 
 ## Check a Jam snapshot
 
+See [Competition state and progression](competition.md) for the derived state, submission evidence, judging targets and requirements for a proposed handoff.
+
 Use `validateRecords` from the same package entry point for relationships between files. Supply a plain object keyed by exact competition-relative paths with forward slashes. Each value is the document itself. Parse untrusted text with `parseDocument` first and reject duplicate paths before constructing the object. The validator rechecks document structure and version. It never resolves paths on disk.
 
 ```ts
@@ -112,7 +114,7 @@ Call `validateRecords(files, { scope: "partial" })` explicitly to request the se
 
 ### Evidence and consistency rules
 
-- Stages start at `01` and increase in numeric order. The stored list defines the sequence, independent of the mode preset and object key order. Released stages form a prefix. A later release requires a confirmed outcome for every previously active entry. The last defined stage cannot schedule a following activity.
+- Stages start at `01` and increase in numeric order. The stored list defines the sequence, independent of the mode preset and object key order. Released stages form a prefix. A later release requires a confirmed outcome for every previously active entry and at least one entry still participating. A failed entry remains active. If everyone withdraws or is disqualified, the outcomes remain valid but even an empty successor stage is invalid. The last defined stage cannot schedule a following activity.
 - Each acceptance uses a distinct PR and merge commit within the Jam. Supply the submission at its canonical path from that accepted revision, even before integration into main. The caller must verify its provenance. A failed stage preserves prior work. Unchanged requires exactly that prior commit. Withdrawal and disqualification exclude the entry from later stages and judging.
 - A transition consumes feedback and twists for its ending stage according to `after`. Feedback is required for each remaining entry with accepted work unless the same commit already has a feedback record. A file with an unavailable reason also records that attempt. Unknown contributors, unsolicited records, premature releases and unexpected paths fail.
 - A complete snapshot includes judgments only at publication. Each supplied judge must be registered and assigned. Every file must cover exactly the active entries with accepted work and name each last accepted SHA, even after a final failure.

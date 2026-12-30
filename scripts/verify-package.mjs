@@ -90,6 +90,7 @@ async function verifyContracts() {
     entry,
     `
     import { parseDocument, validateDocument, validateRecords, type Config } from "${manifest.name}/validation";
+    import { deriveCompetition, assessAdvance, type EntryEvidence } from "${manifest.name}/competition";
     const data: Config = {schemaVersion: 1, name: "競技", people: []};
     const result = validateDocument("config", data);
     if (!result.ok) throw new Error("Valid config rejected");
@@ -114,6 +115,19 @@ async function verifyContracts() {
     };
     const snapshot = validateRecords(records, {previous: records, previousScope: "complete"});
     if (!snapshot.ok || snapshot.value.scope !== "complete") throw new Error("Incomplete snapshot");
+    const evidence: EntryEvidence[] = [
+      { jamId: "001", stageId: "01", entryId: "constructor", kind: "none" }
+    ];
+    const current = deriveCompetition(records, { source: "main", evidence });
+    if (!current.ok || current.value.source !== "main") throw new Error("Missing main state");
+    const {state} = current.value;
+    const plan = assessAdvance(records, { source: "main", evidence,
+      exceptions: { constructor: {status: "failed" as const, reason: prose} } });
+    if (!plan.ok || plan.value.status !== "prepared") throw new Error("Missing assessment");
+    export const competition = [
+      state.status, state.stages[0].status, state.entryAt("01", "constructor")?.status,
+      plan.value.target, plan.value.confirmedCount
+    ];
     export const results = [
       version,
       parseDocument("config", JSON.stringify(data)),
@@ -142,19 +156,26 @@ async function verifyContracts() {
       "--input-type=module",
       "-e",
       `
-    import { results } from "./contracts.ts";
+    import { competition, results } from "./contracts.ts";
     for (const path of ${JSON.stringify(schemas)}) {
       const {default: schema} = await import("${manifest.name}/" + path, {with: {type:"json"}});
       if (!schema.$id.endsWith("/" + path.split("/").pop())) throw new Error(path);
     }
-    console.log(JSON.stringify(results));
+    console.log(JSON.stringify({results, competition}));
   `,
     ]),
   );
-  assert.equal(nodeResults[0], 1);
-  assert.equal(nodeResults[1].ok, true);
+  assert.deepEqual(nodeResults.competition, [
+    "in-progress",
+    "open",
+    "ready",
+    "judging",
+    0,
+  ]);
+  assert.equal(nodeResults.results[0], 1);
+  assert.equal(nodeResults.results[1].ok, true);
   assert.deepEqual(
-    nodeResults.slice(2).map((result) => result.errors[0].code),
+    nodeResults.results.slice(2).map((result) => result.errors[0].code),
     [
       "unsupported-schema-version",
       "schema-violation",
@@ -182,12 +203,19 @@ async function verifyContracts() {
     const page = await browser.newPage();
     await page.route("**/*", (route) => route.abort());
     await page.addScriptTag({ path: join(consumer, "bundle/contracts.js") });
-    assert.deepEqual(await page.evaluate("Contracts.results"), nodeResults);
+    assert.deepEqual(
+      await page.evaluate("Contracts.results"),
+      nodeResults.results,
+    );
+    assert.deepEqual(
+      await page.evaluate("Contracts.competition"),
+      nodeResults.competition,
+    );
   } finally {
     await browser.close();
   }
   process.stdout.write(
-    "Verified schemas, declarations and Node/Chromium validation.\n",
+    "Verified schemas, declarations and Node/Chromium validation and competition state.\n",
   );
 }
 
