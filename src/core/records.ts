@@ -404,7 +404,10 @@ function checkHistory(
     recordedCount: number;
     closed: boolean;
   }[] = [];
-  const terminated = new Map<string, number>();
+  const terminated = new Map<
+    string,
+    { index: number; status: "withdrawn" | "disqualified" }
+  >();
   if (released > jam.stages.length)
     throw new InvalidRecord(
       "unknown-reference",
@@ -497,7 +500,7 @@ function checkHistory(
           outcome.status === "disqualified"
         ) {
           active.delete(entry);
-          terminated.set(entry, i);
+          terminated.set(entry, { index: i, status: outcome.status });
         }
       }
     }
@@ -681,6 +684,7 @@ export function inspectRecords(
     );
 
   const remaining = new Set(jam.judging.judges);
+  const judgments: Documents["judgment"]["entries"][] = [];
   const prefix = root + "judgments/";
   for (const file of pending.keys()) {
     if (!file.startsWith(prefix) || !file.endsWith(".json")) continue;
@@ -694,6 +698,7 @@ export function inspectRecords(
       );
     const { entries } = take("judgment", file);
     checkJudgment(file, entries, eligible, latest, publication);
+    judgments.push(entries);
   }
   if (published && remaining.size) {
     const [missing] = remaining;
@@ -715,7 +720,15 @@ export function inspectRecords(
       "Unexpected record location, stage or target.",
       pending.keys().next().value,
     );
-  return { released, projects, context, progress, history };
+  return {
+    released,
+    projects,
+    context,
+    progress,
+    history,
+    judgments,
+    missingJudges: remaining,
+  };
 }
 
 /** Check one Jam's logical files, including accepted records supplied from outside main. */

@@ -28,6 +28,8 @@
     "dist/core/probe.js",
     "dist/core/competition.js",
     "dist/core/competition.d.ts",
+    "dist/core/scoring.js",
+    "dist/core/scoring.d.ts",
     "dist/core/index.js",
     "dist/core/index.d.ts",
     "dist/core/records.js",

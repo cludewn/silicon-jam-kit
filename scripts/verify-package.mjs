@@ -90,7 +90,9 @@ async function verifyContracts() {
     entry,
     `
     import { parseDocument, validateDocument, validateRecords, type Config } from "${manifest.name}/validation";
-    import { deriveCompetition, assessAdvance, type EntryEvidence } from "${manifest.name}/competition";
+    import {
+      deriveCompetition, assessAdvance, calculateStandings, type EntryEvidence, type StandingsResult
+    } from "${manifest.name}/competition";
     const data: Config = {schemaVersion: 1, name: "競技", people: []};
     const result = validateDocument("config", data);
     if (!result.ok) throw new Error("Valid config rejected");
@@ -124,9 +126,32 @@ async function verifyContracts() {
     const plan = assessAdvance(records, { source: "main", evidence,
       exceptions: { constructor: {status: "failed" as const, reason: prose} } });
     if (!plan.ok || plan.value.status !== "prepared") throw new Error("Missing assessment");
+    const commit = "a".repeat(40);
+    const outcome = { status: "accepted", pullRequest: 1, commit };
+    const progress = { schemaVersion: 1, stages: { "01": { outcomes: { constructor: outcome } } } };
+    const final = { ...records, "jams/001/progress.json": progress };
+    const missing = calculateStandings(final, { source: "private-review" });
+    if (!missing.ok || missing.value.status !== "incomplete") throw new Error("Expected missing judge");
+    const rated = { commit, scores: { theme: 0, creativity: 3, experience: 4, execution: 5 }, overall: prose };
+    const reviewed = {
+      ...final,
+      "jams/001/judgments/constructor.json": { schemaVersion: 1, entries: { constructor: rated } },
+    };
+    const review = calculateStandings(reviewed, { source: "private-review" });
+    const published = calculateStandings({
+      ...reviewed,
+      "jams/001/progress.json": { ...progress, decision: { status: "published" } },
+      "jams/001/entries/constructor/submissions/01.json": {
+        schemaVersion: 1, summary: prose, changes: prose, initialIdea: prose,
+        verification: { status: "not-run", details: prose },
+        project: { name: "Test", description: prose, instructions: prose },
+      },
+    }, { source: "publication" });
+    if (!review.ok || !published.ok) throw new Error("Standings rejected");
+    const standings: StandingsResult[] = [review.value, published.value];
     export const competition = [
       state.status, state.stages[0].status, state.entryAt("01", "constructor")?.status,
-      plan.value.target, plan.value.confirmedCount
+      plan.value.target, plan.value.confirmedCount, missing.value.missingJudges, standings
     ];
     export const results = [
       version,
@@ -171,6 +196,20 @@ async function verifyContracts() {
     "ready",
     "judging",
     0,
+    ["constructor"],
+    ["private-review", "publication"].map((source) => ({
+      source,
+      status: "calculated",
+      ranked: [
+        {
+          entryId: "constructor",
+          commit: "a".repeat(40),
+          rank: 1,
+          score: { numerator: 300, denominator: 100 },
+        },
+      ],
+      unranked: [],
+    })),
   ]);
   assert.equal(nodeResults.results[0], 1);
   assert.equal(nodeResults.results[1].ok, true);
@@ -215,7 +254,7 @@ async function verifyContracts() {
     await browser.close();
   }
   process.stdout.write(
-    "Verified schemas, declarations and Node/Chromium validation and competition state.\n",
+    "Verified schemas, declarations and Node/Chromium validation, competition state and standings.\n",
   );
 }
 
