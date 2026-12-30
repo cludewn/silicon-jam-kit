@@ -10,6 +10,10 @@
   },
   "type": "module",
   "exports": {
+    "./competition": {
+      "types": "./dist/core/competition.d.ts",
+      "import": "./dist/core/competition.js"
+    },
     "./validation": {
       "types": "./dist/core/index.d.ts",
       "import": "./dist/core/index.js"
@@ -22,6 +26,8 @@
   "files": [
     "dist/cli/index.js",
     "dist/core/probe.js",
+    "dist/core/competition.js",
+    "dist/core/competition.d.ts",
     "dist/core/index.js",
     "dist/core/index.d.ts",
     "dist/core/records.js",

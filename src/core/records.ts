@@ -9,12 +9,12 @@ import type {
 import type { ValidationError, ValidationResult } from "./input.js";
 import { validateDocument } from "./validation.js";
 
-type Files = Readonly<Record<string, unknown>>;
-type Scope = "partial" | "complete";
+export type Files = Readonly<Record<string, unknown>>;
+export type Scope = "partial" | "complete";
 type PriorEvidence = { files: Files; released: number };
 type Project = NonNullable<Submission["project"]>;
 
-class InvalidRecord extends Error {
+export class InvalidRecord extends Error {
   readonly diagnostic: ValidationError;
   constructor(
     code: ValidationError["code"],
@@ -35,8 +35,8 @@ class InvalidRecord extends Error {
   }
 }
 
-function fileMap(files: Files) {
-  const entries = new Map<string, unknown>();
+export function recordMap<T>(files: Readonly<Record<string, T>>) {
+  const entries = new Map<string, T>();
   if (
     !files ||
     typeof files !== "object" ||
@@ -55,7 +55,7 @@ function fileMap(files: Files) {
         "invalid-record-path",
         "Expected enumerable data properties.",
       );
-    entries.set(key, item.value);
+    entries.set(key, item.value as T);
   }
   return entries;
 }
@@ -127,7 +127,7 @@ function preserveProgress(before: Progress, current: Progress, file: string) {
   }
 }
 
-function checked<K extends keyof Documents>(
+export function checked<K extends keyof Documents>(
   kind: K,
   value: unknown,
   file: string,
@@ -330,6 +330,59 @@ function checkJudgment(
   }
 }
 
+// A repeat playtest is optional even when the first attempt was unavailable.
+export function transitionRequirements(
+  stage: Jam["stages"][number],
+  active: Set<string>,
+  latest: Map<string, string>,
+  reviewed: Map<string, string>,
+) {
+  const feedback = new Map<string, { commit: string; required: boolean }>();
+  if (stage.after?.includes("feedback")) {
+    for (const entry of active) {
+      const commit = latest.get(entry);
+      if (commit)
+        feedback.set(entry, {
+          commit,
+          required: reviewed.get(entry) !== commit,
+        });
+    }
+  }
+  return { feedback, twist: stage.after?.includes("twist") ?? false };
+}
+
+export function checkFeedback(
+  { people, prompt, publication }: ReturnType<typeof jamContext>,
+  file: string,
+  feedback: Documents["feedback"],
+) {
+  if (feedback.contributors.some((person) => !people.has(person)))
+    throw new InvalidRecord(
+      "unknown-reference",
+      "Unknown feedback contributor.",
+      file,
+      "/contributors",
+    );
+  if ("observations" in feedback) {
+    requireText(file, "/observations", feedback.observations, prompt);
+    requireText(file, "/requests", feedback.requests, prompt);
+  } else
+    requireText(
+      file,
+      "/unavailableReason",
+      feedback.unavailableReason,
+      publication,
+    );
+}
+
+export function checkTwist(
+  { prompt }: ReturnType<typeof jamContext>,
+  file: string,
+  twist: Documents["twist"],
+) {
+  requireText(file, "/description", twist.description, prompt);
+}
+
 function checkHistory(
   context: ReturnType<typeof jamContext>,
   progress: Progress | undefined,
@@ -338,14 +391,20 @@ function checkHistory(
   take: <K extends keyof Documents>(kind: K, file: string) => Documents[K],
   previous: PriorEvidence,
 ) {
-  const { jam, people, root, progressFile, publication, prompt } = context;
+  const { jam, root, progressFile, publication } = context;
   const projects = new Map<string, Project>();
   const latest = new Map<string, string>();
   const reviewed = new Map<string, string>();
   const active = new Set(jam.entries.map((entry) => entry.id));
-  const pulls = new Set<number>();
-  const commits = new Set<string>();
+  const pulls = new Map<number, string>();
+  const commits = new Map<string, string>();
   const released = Object.keys(progress?.stages ?? {}).length;
+  const stages: {
+    activeCount: number;
+    recordedCount: number;
+    closed: boolean;
+  }[] = [];
+  const terminated = new Map<string, number>();
   if (released > jam.stages.length)
     throw new InvalidRecord(
       "unknown-reference",
@@ -371,6 +430,11 @@ function checkHistory(
       );
     const outcomes = Object.entries(record.outcomes);
     closed = outcomes.length === active.size;
+    stages.push({
+      activeCount: active.size,
+      recordedCount: outcomes.length,
+      closed,
+    });
     const advanced = i + 1 < released;
     if (advanced && !closed)
       throw new InvalidRecord(
@@ -396,8 +460,8 @@ function checkHistory(
             progressFile,
             path,
           );
-        pulls.add(outcome.pullRequest);
-        commits.add(outcome.commit);
+        pulls.set(outcome.pullRequest, entry);
+        commits.set(outcome.commit, entry);
         latest.set(entry, outcome.commit);
         if (needSubmissions) {
           const file =
@@ -428,17 +492,33 @@ function checkHistory(
             progressFile,
             path + "/commit",
           );
-        if (outcome.status === "withdrawn" || outcome.status === "disqualified")
+        if (
+          outcome.status === "withdrawn" ||
+          outcome.status === "disqualified"
+        ) {
           active.delete(entry);
+          terminated.set(entry, i);
+        }
       }
     }
 
-    if (advanced && stage.after?.includes("feedback")) {
-      for (const entry of active) {
-        const commit = latest.get(entry);
-        if (!commit) continue;
+    if (advanced) {
+      if (!active.size)
+        throw new InvalidRecord(
+          "inconsistent-record",
+          "Cannot release a stage without active entries.",
+          progressFile,
+          "/stages/" + jam.stages[i + 1].id,
+        );
+      const { feedback, twist } = transitionRequirements(
+        stage,
+        active,
+        latest,
+        reviewed,
+      );
+      for (const [entry, { commit, required }] of feedback) {
         const file = root + "feedback/" + stage.id + "/" + entry + ".json";
-        if (reviewed.get(entry) === commit && !pending.has(file)) continue;
+        if (!required && !pending.has(file)) continue;
         // Feedback for stage i is fixed when stage i + 1 is released.
         if (i + 1 < previous.released && !Object.hasOwn(previous.files, file))
           throw new InvalidRecord(
@@ -446,40 +526,24 @@ function checkHistory(
             "Feedback cannot be added after the next stage was released.",
             file,
           );
-        const feedback = take("feedback", file);
-        if (feedback.contributors.some((person) => !people.has(person)))
-          throw new InvalidRecord(
-            "unknown-reference",
-            "Unknown feedback contributor.",
-            file,
-            "/contributors",
-          );
-        if ("observations" in feedback) {
-          requireText(file, "/observations", feedback.observations, prompt);
-          requireText(file, "/requests", feedback.requests, prompt);
-        } else
-          requireText(
-            file,
-            "/unavailableReason",
-            feedback.unavailableReason,
-            publication,
-          );
+        checkFeedback(context, file, take("feedback", file));
         reviewed.set(entry, commit);
       }
-    }
-    if (advanced && stage.after?.includes("twist")) {
-      const file = root + "twists/" + stage.id + ".json";
-      requireText(
-        file,
-        "/description",
-        take("twist", file).description,
-        prompt,
-      );
+      if (twist) {
+        const file = root + "twists/" + stage.id + ".json";
+        checkTwist(context, file, take("twist", file));
+      }
     }
   }
 
   return {
     released,
+    stages,
+    active,
+    reviewed,
+    terminated,
+    pulls,
+    commits,
     projects,
     latest,
     eligible: [...active].filter((entry) => latest.has(entry)),
@@ -492,13 +556,14 @@ function checkHistory(
 
 // Consume only exact expected logical paths, derived from validated identifiers.
 // Leftovers include misplaced records, unknown targets and premature releases.
-function inspectRecords(
+export function inspectRecords(
   files: Files,
   scope: Scope,
   previous: PriorEvidence = { files: {}, released: 0 },
+  supportedRulesVersion?: number,
 ) {
-  const pending = fileMap(files);
-  const prior = fileMap(previous.files);
+  const pending = recordMap(files);
+  const prior = recordMap(previous.files);
   function take<K extends keyof Documents>(
     kind: K,
     file: string,
@@ -564,6 +629,16 @@ function inspectRecords(
   if (!jamFile)
     throw new InvalidRecord("missing-record", "Expected one Jam definition.");
   const jam = take("jam", jamFile);
+  if (
+    supportedRulesVersion !== undefined &&
+    jam.rulesVersion !== supportedRulesVersion
+  )
+    throw new InvalidRecord(
+      "unsupported-rules-version",
+      "Unsupported competition rules.",
+      jamFile,
+      "/rulesVersion",
+    );
   const context = jamContext(jam, people);
   const { root, progressFile, publication, prompt } = context;
   if (jamFile !== root + "jam.json")
@@ -581,7 +656,7 @@ function inspectRecords(
       : take("progress", progressFile, preserveProgress);
   const published = progress?.decision?.status === "published";
   const needSubmissions = scope === "complete" || hasSubmissions || published;
-  const { projects, eligible, latest, final, released } = checkHistory(
+  const history = checkHistory(
     context,
     progress,
     needSubmissions,
@@ -589,6 +664,7 @@ function inspectRecords(
     take,
     previous,
   );
+  const { projects, eligible, latest, final, released } = history;
   if (progress?.decision?.status === "cancelled")
     requireText(
       progressFile,
@@ -639,7 +715,7 @@ function inspectRecords(
       "Unexpected record location, stage or target.",
       pending.keys().next().value,
     );
-  return { released, projects };
+  return { released, projects, context, progress, history };
 }
 
 /** Check one Jam's logical files, including accepted records supplied from outside main. */

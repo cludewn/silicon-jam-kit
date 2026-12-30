@@ -7,6 +7,7 @@ export interface ValidationError {
     | "input-limit-exceeded"
     | "invalid-schema-version"
     | "unsupported-schema-version"
+    | "unsupported-rules-version"
     | "duplicate-id"
     | "invalid-weights"
     | "invalid-language-map"
