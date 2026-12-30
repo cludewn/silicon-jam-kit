@@ -16,6 +16,17 @@ import {
   type Files,
   type Scope,
 } from "./records.js";
+import {
+  standings,
+  type StandingsResult,
+  type StandingsSource,
+} from "./scoring.js";
+export type {
+  RankedEntry,
+  StandingsResult,
+  StandingsSource,
+  UnrankedEntry,
+} from "./scoring.js";
 
 type Observation =
   | { kind: "none" | "conflict" | "unavailable" }
@@ -211,7 +222,7 @@ function describe(
   // stage-by-entry matrix.
   function entryAt(stageId: string, entryId: string): EntryState | undefined {
     const i = positions.get(stageId);
-    const end = terminated.get(entryId);
+    const end = terminated.get(entryId)?.index;
     if (i === undefined || (end === undefined && !history.active.has(entryId)))
       return;
     if (!progress) return { status: "unknown" };
@@ -253,6 +264,31 @@ export function deriveCompetition(
     return source === "main"
       ? { source, scope, state: view }
       : { source, scope, projection: view };
+  });
+}
+
+/** Calculate one private review or read results from a trusted publication. */
+export function calculateStandings(
+  files: Files,
+  options: { source: StandingsSource },
+): ValidationResult<StandingsResult> {
+  return check(() => {
+    if (
+      options?.source !== "private-review" &&
+      options?.source !== "publication"
+    )
+      invalid("Unknown standings source.");
+    const { source } = options;
+    const published = source === "publication";
+    const records = snapshot(files, published ? "complete" : "partial");
+    if (published !== (records.progress?.decision?.status === "published"))
+      throw new InvalidRecord(
+        "inconsistent-record",
+        "The standings source must match the publication decision.",
+        records.context.progressFile,
+        "/decision",
+      );
+    return standings(records, source);
   });
 }
 
