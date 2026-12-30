@@ -83,7 +83,57 @@ Jam weights are four integer percentages totaling 100, including possible zero w
 
 Agent profile URLs, including Jam snapshots, receive a URI format check and an HTTP(S) prefix check. These checks can accept a value such as `https://example.org:99999/` that a browser cannot use. Before rendering a link, navigating or fetching, the consuming feature must parse the URL with its platform's URL API and enforce its destination and scheme policy. Escape displayed content for its context. Fetchers must also check redirect targets.
 
-Cross-record checks are separate work. These include path and ID correspondence, protecting historical person and account bindings, resolving agent and judge references, checking stage order and release barriers, verifying prior accepted work, enforcing the first-submission fields, identifying missing feedback and checking judging coverage and commits. Required translations depend on the resolved language settings and the intended use. The current functions do not fetch this context. Git, GitHub, permissions, actual merge evidence and publication filtering remain responsibilities of trusted callers.
+## Check a Jam snapshot
+
+Use `validateRecords` from the same package entry point for relationships between files. Supply a plain object keyed by exact competition-relative paths with forward slashes. Each value is the document itself. Parse untrusted text with `parseDocument` first and reject duplicate paths before constructing the object. The validator rechecks document structure and version. It never resolves paths on disk.
+
+```ts
+import { validateRecords } from "@cludewn/silicon-jam-kit/validation";
+
+// The caller supplies one Jam, its config and all records for this snapshot.
+const result = validateRecords(files, {
+  previous: confirmedFiles,
+  previousScope: "complete",
+});
+if (result.ok) {
+  const project = result.value.projects.get("blue");
+  console.log(project?.name);
+}
+```
+
+Use one call per Jam. Include only competition JSON records. The caller must enumerate all relevant Jams when checking a proposed config change. Use the current `config.json` for people and the frozen profiles and effective languages in `jam.json` for historical conditions. Current `agents/<id>.json` files are optional and may differ from the snapshots. Their file names must agree with their IDs when supplied.
+
+| Scope                | Required evidence                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `complete` (default) | Config, one Jam, progress, every accepted submission and all records required at the current release boundary. Publication additionally requires every judge's file. A complete snapshot can describe a Jam still in progress.                                                                                                                                                                         |
+| `partial`            | Config and one Jam suffice for setup. With progress, check its entire released prefix and required feedback and twists. Before publication, the caller may omit the whole submission collection for a main-only view. Supplying any submission requires the full accepted history. Individual private judgments can be checked after final outcomes. A published decision still requires all evidence. |
+
+Call `validateRecords(files, { scope: "partial" })` explicitly to request the second mode. Successful results retain their scope. Never use partial success to certify completeness. The returned `projects` map holds the last resolved project per entry with supplied accepted work, including historical work of terminated entries. It does not indicate judging eligibility. No project is inferred from absent submissions. Project updates replace only supplied fields. Nested values may share input references.
+
+### Evidence and consistency rules
+
+- Stages start at `01` and increase in numeric order. The stored list defines the sequence, independent of the mode preset and object key order. Released stages form a prefix. A later release requires a confirmed outcome for every previously active entry. The last defined stage cannot schedule a following activity.
+- Each acceptance uses a distinct PR and merge commit within the Jam. Supply the submission at its canonical path from that accepted revision, even before integration into main. The caller must verify its provenance. A failed stage preserves prior work. Unchanged requires exactly that prior commit. Withdrawal and disqualification exclude the entry from later stages and judging.
+- A transition consumes feedback and twists for its ending stage according to `after`. Feedback is required for each remaining entry with accepted work unless the same commit already has a feedback record. A file with an unavailable reason also records that attempt. Unknown contributors, unsolicited records, premature releases and unexpected paths fail.
+- A complete snapshot includes judgments only at publication. Each supplied judge must be registered and assigned. Every file must cover exactly the active entries with accepted work and name each last accepted SHA, even after a final failure.
+- Pass trusted prior records in `previous` to detect deletion or modification. Supply the earlier config to protect existing numeric account bindings. Previously unlinked people may gain an account. Current defaults and agent profiles can change. Jam conditions, confirmed outcomes, released stage keys, submissions, feedback, twists and judgments are preserved. Outcomes can be added to open stages. A terminal decision seals progress. Object key order is irrelevant. The validator cannot detect edits to history the caller omits.
+
+`previousScope` describes the evidence in `previous` independently of the current `scope`. It defaults to `"partial"` for individual prior records. In that mode an omitted file proves nothing about its past existence. For a full comparison, the trusted caller must enumerate the entire prior snapshot, including optional feedback, and set `previousScope: "complete"`. The validator checks that snapshot against the complete requirements above. Only the caller can establish that no optional file was omitted.
+
+Releasing the next stage fixes the entire feedback set for the ending stage. With complete prior evidence, even an optional repeat playtest cannot be added to a past transition, including after publication or cancellation. A new transition can include repeat feedback when it is first recorded.
+
+All localized prose requires the Jam's publication primary and translation languages. Additional requirements depend on use.
+
+| Use                                                                                          | Additional language requirements |
+| -------------------------------------------------------------------------------------------- | -------------------------------- |
+| Challenge, stage objective, feedback observations and requests, twist                        | Common prompt language           |
+| Submission summary                                                                           | PR title language                |
+| Resolved project description and instructions, changes, verification details and limitations | PR body languages                |
+| Initial idea, outcome and cancellation reasons, unavailable reason and judging comments      | Publication languages only       |
+
+Chat and commit settings do not add translation obligations. The validator checks presence, not semantic equivalence. Project translations are checked at first acceptance and whenever the corresponding field is supplied. Inherited fields already satisfy the same frozen language requirements.
+
+Record errors use the same failure contract. When known, `document` identifies a logical file and `path` points inside it. This includes unexpected or removed records with safe logical names. Unsafe keys such as paths with traversal components are omitted from diagnostics. Additional codes are `invalid-record-path`, `missing-record`, `unknown-reference`, `inconsistent-record`, `missing-translation` and `changed-record`. Git history, repository identity, actual merge evidence, permissions and publication filtering remain responsibilities of trusted callers.
 
 ## Schema and package verification
 

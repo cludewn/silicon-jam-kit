@@ -89,19 +89,38 @@ async function verifyContracts() {
   await writeFile(
     entry,
     `
-    import { parseDocument, validateDocument, type Config } from "${manifest.name}/validation";
+    import { parseDocument, validateDocument, validateRecords, type Config } from "${manifest.name}/validation";
     const data: Config = {schemaVersion: 1, name: "競技", people: []};
     const result = validateDocument("config", data);
     if (!result.ok) throw new Error("Valid config rejected");
     const version: 1 = result.value.schemaVersion;
     // @ts-expect-error The version is a literal in the generated declaration.
     const wrong: Config = {...data, schemaVersion: 2};
+    const prose = {sourceLanguage: "en", values: {en: "Test"}};
+    const records = {
+      "config.json": {...data, people: [{id: "constructor"}]},
+      "jams/001/jam.json": {
+        schemaVersion: 1, id: "001", kitVersion: "0.1.0", rulesVersion: 1,
+        mode: "one-shot", challenge: {title: prose, description: prose},
+        languages: {default: "en", prompt: "en", chat: "en",
+          git: {commit: "en", pullRequest: {title: "en", body: ["en"]}},
+          publication: {primary: "en", translations: []}},
+        agents: [{id: "bot", name: "Bot", attribution: {mode: "native"}}],
+        stages: [{id: "01", type: "development"}],
+        entries: [{id: "constructor", operatorId: "constructor", agentId: "bot"}],
+        judging: {judges: ["constructor"], weights: {theme: 25, creativity: 25, experience: 25, execution: 25}},
+      },
+      "jams/001/progress.json": {schemaVersion: 1, stages: {"01": {outcomes: {}}}},
+    };
+    const snapshot = validateRecords(records, {previous: records, previousScope: "complete"});
+    if (!snapshot.ok || snapshot.value.scope !== "complete") throw new Error("Incomplete snapshot");
     export const results = [
       version,
       parseDocument("config", JSON.stringify(data)),
       validateDocument("config", wrong),
       validateDocument("config", {...data, people: null}),
       parseDocument("config", '{"name":"a","name":"b"}'),
+      validateRecords({...records, "config.json": data}),
     ];
   `,
   );
@@ -136,7 +155,12 @@ async function verifyContracts() {
   assert.equal(nodeResults[1].ok, true);
   assert.deepEqual(
     nodeResults.slice(2).map((result) => result.errors[0].code),
-    ["unsupported-schema-version", "schema-violation", "duplicate-key"],
+    [
+      "unsupported-schema-version",
+      "schema-violation",
+      "duplicate-key",
+      "unknown-reference",
+    ],
   );
   await build({
     root: consumer,
