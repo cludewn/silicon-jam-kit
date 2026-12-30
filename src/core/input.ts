@@ -10,7 +10,15 @@ export interface ValidationError {
     | "duplicate-id"
     | "invalid-weights"
     | "invalid-language-map"
+    | "invalid-record-path"
+    | "missing-record"
+    | "unknown-reference"
+    | "inconsistent-record"
+    | "missing-translation"
+    | "changed-record"
     | "schema-violation";
+  /** Competition-relative location for a record-set diagnostic. */
+  document?: string;
   /** JSON Pointer, or the empty string for the document root. */
   path: string;
   message: string;

@@ -11,8 +11,8 @@
   "type": "module",
   "exports": {
     "./validation": {
-      "types": "./dist/core/validation.d.ts",
-      "import": "./dist/core/validation.js"
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
     },
     "./schemas/*.schema.json": "./schemas/*.schema.json"
   },
@@ -22,6 +22,10 @@
   "files": [
     "dist/cli/index.js",
     "dist/core/probe.js",
+    "dist/core/index.js",
+    "dist/core/index.d.ts",
+    "dist/core/records.js",
+    "dist/core/records.d.ts",
     "dist/core/validation.js",
     "dist/core/validation.d.ts",
     "dist/core/input.js",

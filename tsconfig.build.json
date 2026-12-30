@@ -9,7 +9,7 @@
   },
   "include": [
     "src/cli/index.ts",
-    "src/core/validation.ts",
+    "src/core/index.ts",
     "src/core/schema-modules.d.ts"
   ]
 }
