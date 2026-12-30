@@ -520,7 +520,7 @@ function inspectRecords(
       const old = checked(kind, prior.get(file), file);
       prior.delete(file);
       if (compare) compare(old, value, file);
-      else if (kind !== "agent" && !equal(old, value))
+      else if (!equal(old, value))
         throw new InvalidRecord(
           "changed-record",
           "A fixed record was modified.",
@@ -532,11 +532,11 @@ function inspectRecords(
 
   const config = take("config", "config.json", preservePeople);
   const people = new Set(config.people.map((person) => person.id));
-  let jamFile: string | undefined;
-  let hasSubmissions = false;
-  for (const path of pending.keys()) {
-    if (/^agents\/[^/]+\.json$/.test(path)) {
-      const agent = take("agent", path);
+  // Current profiles are optional in each snapshot. Frozen profiles are part of Jam.
+  for (const records of [prior, pending]) {
+    for (const [path, value] of records) {
+      if (!/^agents\/[^/]+\.json$/.test(path)) continue;
+      const agent = checked("agent", value, path);
       if (path !== "agents/" + agent.id + ".json")
         throw new InvalidRecord(
           "invalid-record-path",
@@ -544,7 +544,12 @@ function inspectRecords(
           path,
           "/id",
         );
+      records.delete(path);
     }
+  }
+  let jamFile: string | undefined;
+  let hasSubmissions = false;
+  for (const path of pending.keys()) {
     if (/^jams\/[^/]+\/jam\.json$/.test(path)) {
       if (jamFile)
         throw new InvalidRecord(

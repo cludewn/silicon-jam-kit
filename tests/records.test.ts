@@ -312,6 +312,50 @@ function reject(files: Record<string, unknown>, code?: string) {
     code ? { ok: false, errors: [{ code }] } : { ok: false },
   );
 }
+it.each(["complete", "partial"] as const)(
+  "allows omission of only valid current profiles with %s prior evidence",
+  (scope) => {
+    const file = "agents/constructor.json";
+    const agent = { schemaVersion: 1, ...profile };
+    const previous = {
+      ...(scope === "complete" ? full : setup),
+      [file]: agent,
+    };
+    const options = { scope, previousScope: scope, previous };
+    expect(validateRecords(full, options).ok).toBe(true);
+    const updated = { ...full, [file]: { ...agent, name: "Updated" } };
+    expect(validateRecords(updated, options).ok).toBe(true);
+    for (const files of [full, updated]) {
+      for (const [invalid, code] of [
+        [{ ...agent, name: 1 }, "schema-violation"],
+        [{ ...agent, id: "other" }, "invalid-record-path"],
+      ] as const) {
+        expect(
+          validateRecords(files, {
+            ...options,
+            previous: { ...previous, [file]: invalid },
+          }),
+        ).toMatchObject({ ok: false, errors: [{ code, document: file }] });
+      }
+    }
+    const changed = { ...jam, agents: [{ ...profile, name: "Changed" }] };
+    expect(
+      validateRecords({ ...full, [jamFile]: changed }, options),
+    ).toMatchObject({
+      ok: false,
+      errors: [{ code: "changed-record", document: jamFile }],
+    });
+    expect(
+      validateRecords(full, {
+        ...options,
+        previous: { ...previous, [repeat]: full[feedback] },
+      }),
+    ).toMatchObject({
+      ok: false,
+      errors: [{ code: "changed-record", document: repeat }],
+    });
+  },
+);
 it("uses frozen profiles and own keys, including constructor, without mutating records", () => {
   const files = {
     ...full,
