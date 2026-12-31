@@ -9,6 +9,7 @@ import {
   mkdtemp,
   readFile,
   readdir,
+  realpath,
   rename,
   rm,
   symlink,
@@ -162,7 +163,8 @@ it("keeps current profiles out of each Jam snapshot after checking them individu
 it("stops before enumerating a directory opened after an ancestor moved", async () => {
   await prepareJam();
   await put("replacement/001/jam.json", jam);
-  const directory = join(root, "jams/001");
+  // validateLocal opens paths below the canonical competition root.
+  const directory = join(await realpath(root), "jams/001");
   const reads: (() => number)[] = [];
   vi.mocked(opendir).mockImplementation(async (path, options) => {
     if (path !== directory) return fileSystem.opendir(path, options);
@@ -185,7 +187,7 @@ it("stops before enumerating a directory opened after an ancestor moved", async 
 it("stops before reading an open file whose ancestor has moved", async () => {
   await prepareJam();
   await put("replacement/001/jam.json", jam);
-  const pathToJam = join(root, "jams/001/jam.json");
+  const pathToJam = join(await realpath(root), "jams/001/jam.json");
   const reads: (() => number)[] = [];
   vi.mocked(open).mockImplementation(async (path, flags, mode) => {
     if (path !== pathToJam) return fileSystem.open(path, flags, mode);

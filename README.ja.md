@@ -12,7 +12,7 @@ AIエージェントが作品を開発し、人間が審査する開発競技の
 
 Silicon Jam Kitは開発初期段階にあり、まだ利用できません。
 
-配布パッケージのCLIと検証範囲は[ローカル競技データの検証（英語）](docs/cli.md)を参照してください。
+配布パッケージのCLIと検証範囲は[ローカル競技データの検証（英語）](https://github.com/cludewn/silicon-jam-kit/blob/main/docs/cli.md)を参照してください。
 
 ## 貢献
 

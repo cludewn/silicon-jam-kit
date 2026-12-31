@@ -93,11 +93,25 @@ export async function runProbe(base: string) {
     try {
       await mkdir("probe-site");
     } catch (error) {
-      if (!hasCode(error, "EEXIST")) throw error;
+      if (hasCode(error, "EEXIST")) {
+        throw new CliError(
+          1,
+          "output-exists",
+          "The probe-site directory already exists.",
+        );
+      }
+      if (!(
+        error instanceof Error &&
+        "syscall" in error &&
+        error.syscall === "mkdir"
+      )) {
+        throw error;
+      }
       throw new CliError(
-        1,
-        "output-exists",
-        "The probe-site directory already exists.",
+        3,
+        "output-create-failed",
+        "Could not create the output directory. Check permissions and filesystem availability.",
+        "probe-site",
       );
     }
     // Router puts documents under the basename and Vite puts assets alongside it.
