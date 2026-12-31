@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import {
   mkdir,
@@ -362,17 +362,172 @@ async function plantTraps() {
   };
 }
 
-function expectFailure(pattern) {
-  assert.throws(
-    () =>
-      execFileSync("pnpm", ["jam", "probe", base], {
-        cwd: consumer,
-        env,
-        stdio: "pipe",
-        timeout: 120_000,
-      }),
-    pattern,
+function jam(args, code = 0, bin) {
+  const result = spawnSync(
+    bin ? process.execPath : "pnpm",
+    bin ? [bin, ...args] : ["--silent", "jam", ...args],
+    {
+      cwd: consumer,
+      env: bin ? { PATH: "" } : env,
+      encoding: "utf8",
+      timeout: 120_000,
+    },
   );
+  if (result.error) throw result.error;
+  assert.equal(result.status, code, result.stdout + result.stderr);
+  return result;
+}
+
+async function verifyCli(installed) {
+  const bin = join(installed, manifest.bin["silicon-jam"]);
+  // Without PATH, the installed CLI cannot rely on Git, gh, or pnpm.
+  for (const args of [[], ["--help"]]) {
+    const help = jam(args, 0, bin);
+    assert.match(
+      help.stdout,
+      /validate\s+\[options\]\s+Validate local competition data/,
+    );
+    assert.doesNotMatch(help.stdout, /probe/);
+    assert.equal(help.stderr, "");
+  }
+  assert.match(jam(["validate", "--help"], 0, bin).stdout, /competition root/);
+  for (const args of [
+    ["--version"],
+    ["validate", "--version"],
+    ["--version", "validate"],
+  ]) {
+    const version = jam(args, 0, bin);
+    assert.equal(version.stdout.trim(), manifest.version);
+    assert.equal(version.stderr, "");
+  }
+  for (const args of [
+    ["--unknown"],
+    ["validate", "--unknown"],
+    ["probe", "/demo/", "extra"],
+    ["absent", "--version"],
+    ["--version", "absent"],
+    ["validate", "--no-such", "--version"],
+    ["validate", "--version", "--no-such"],
+    ["validate", "extra", "--version"],
+    ["probe", "/demo/", "extra", "--version"],
+    ["validate", "--no-such", "--help"],
+    ["validate", "extra", "--help"],
+  ]) {
+    const result = jam(args, 2, bin);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /ERROR \[usage\]/);
+  }
+  for (const [args, diagnostic] of [
+    [["absent"], /ERROR \[usage\]\nUnknown command\./],
+    [
+      ["validate", "extra"],
+      /ERROR \[usage\]\nUnexpected positional argument\./,
+    ],
+  ]) {
+    const result = jam(args, 2, bin);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, diagnostic);
+  }
+
+  for (const flag of ["--version", "--help"]) {
+    const invalid = jam(["probe", "/bad", flag], 2, bin);
+    assert.equal(invalid.stdout, "");
+    assert.equal(
+      invalid.stderr,
+      "ERROR [invalid-probe-base]\nExpected a base such as /demo/.\n",
+    );
+    for (const args of [
+      ["probe", flag],
+      ["probe", "/demo/", flag],
+    ]) {
+      const valid = jam(args, 0, bin);
+      assert.equal(valid.stderr, "");
+      if (flag === "--help")
+        assert.match(valid.stdout, /Usage: silicon-jam probe/);
+      else assert.equal(valid.stdout.trim(), manifest.version);
+    }
+  }
+
+  const missingProbe = jam(["probe", base], 3, bin);
+  assert.equal(missingProbe.stdout, "");
+  assert.match(missingProbe.stderr, /ERROR \[read-failed\] probe\.json\n/);
+  assert.doesNotMatch(missingProbe.stderr, /ENOENT|\[internal\]/);
+
+  const config = join(consumer, "config.json");
+  assert.match(
+    jam(["validate"], 1, bin).stderr,
+    /ERROR \[missing-record\] config\.json/,
+  );
+
+  const data = '{"schemaVersion":1,"name":"青","people":[]}\n';
+  await writeFile(config, data);
+  const result = jam(["validate"]);
+  assert.match(result.stdout, /1 JSON document\(s\) across 0 Jam\(s\)/);
+  assert.match(result.stdout, /partial Jam validation/);
+  assert.match(result.stdout, /submission provenance.*not verified/);
+  assert.equal(result.stderr, "");
+  assert.equal(await readFile(config, "utf8"), data);
+  await writeFile(
+    config,
+    '{"schemaVersion":1,"name":"first","name":"second","people":[]}',
+  );
+  assert.match(
+    jam(["validate"], 1).stderr,
+    /ERROR \[duplicate-key\] config\.json/,
+  );
+  await rm(config);
+  process.stdout.write(
+    "Verified installed CLI help, version, argument errors and local validation.\n",
+  );
+}
+
+async function verifyValidationWithEntry() {
+  const config = join(consumer, "config.json");
+  const jamPath = join(consumer, "jams/001/jam.json");
+  const language = { sourceLanguage: "en", values: { en: "Test" } };
+  await writeFile(
+    config,
+    JSON.stringify({
+      schemaVersion: 1,
+      name: "Test",
+      people: [{ id: "operator" }],
+    }),
+  );
+  await writeFile(
+    jamPath,
+    JSON.stringify({
+      schemaVersion: 1,
+      id: "001",
+      kitVersion: manifest.version,
+      rulesVersion: 1,
+      mode: "one-shot",
+      challenge: { title: language, description: language },
+      languages: {
+        default: "en",
+        prompt: "en",
+        chat: "en",
+        git: { commit: "en", pullRequest: { title: "en", body: ["en"] } },
+        publication: { primary: "en", translations: [] },
+      },
+      agents: [{ id: "bot", name: "Bot", attribution: { mode: "native" } }],
+      stages: [{ id: "01", type: "development" }],
+      entries: [{ id: "blue", operatorId: "operator", agentId: "bot" }],
+      judging: {
+        judges: ["operator"],
+        weights: { theme: 25, creativity: 25, experience: 25, execution: 25 },
+      },
+    }),
+  );
+  const result = jam(["validate"]);
+  assert.match(result.stdout, /2 JSON document\(s\) across 1 Jam\(s\)/);
+  assert.equal(result.stderr, "");
+  await rm(config);
+  await rm(jamPath);
+}
+
+function expectProbeFailure(pattern) {
+  const result = jam(["probe", base], 1);
+  assert.match(result.stderr, pattern);
 }
 
 try {
@@ -398,6 +553,7 @@ try {
     assert.equal(existsSync(join(consumer, "node_modules", name)), false);
   }
 
+  await verifyCli(installed);
   await verifyContracts();
   const input = join(consumer, "probe.json");
   const output = join(consumer, "probe-site");
@@ -406,12 +562,12 @@ try {
       input,
       JSON.stringify([["jams", "001", "a" + character + "b"]]),
     );
-    expectFailure(/Invalid probe row/);
+    expectProbeFailure(/Invalid probe row/);
     assert.equal(existsSync(output), false);
   }
   // Replacement decoding would leave a valid JSON string and pass validation.
   await writeFile(input, Buffer.from('[["jams","001","a\xffb"]]', "latin1"));
-  expectFailure(/ERR_ENCODING_INVALID_ENCODED_DATA/);
+  expectProbeFailure(/ERROR \[invalid-utf8\]/);
   assert.equal(existsSync(output), false);
 
   await writeFile(input, JSON.stringify(rows));
@@ -421,6 +577,8 @@ try {
   await rename(output, join(consumer, "first-site"));
 
   const assertUntouched = await plantTraps();
+  await verifyValidationWithEntry();
+  assertUntouched();
   run("pnpm", ["jam", "probe", base]);
   assertUntouched();
   await rename(output, join(consumer, "standalone-site"));
@@ -433,10 +591,10 @@ try {
   assertUntouched();
   await verifySite(output, base, rows);
 
-  expectFailure(/EEXIST.*probe-site/);
+  expectProbeFailure(/ERROR \[output-exists\]/);
   await rename(input, join(consumer, "original.json"));
   await symlink("original.json", input);
-  expectFailure(/regular probe.json/);
+  expectProbeFailure(/regular probe.json/);
   assertUntouched();
   process.stdout.write(
     "Verified tarball, independent builds, static pages, hydration and negative cases.\n",

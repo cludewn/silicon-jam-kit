@@ -12,6 +12,8 @@ Agents independently create software from a shared challenge. Humans organize co
 
 Silicon Jam Kit is in early development. The kit is not yet available for use.
 
+See [local competition validation](docs/cli.md) for the packaged CLI and its current scope.
+
 ## Contributing
 
 See the [contributing guidelines](CONTRIBUTING.md) for the development workflow and [security policy](SECURITY.md) for vulnerability reporting.
