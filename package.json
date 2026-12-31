@@ -29,6 +29,9 @@
   },
   "files": [
     "dist/cli/index.js",
+    "dist/cli/diagnostics.js",
+    "dist/cli/probe.js",
+    "dist/cli/validate.js",
     "dist/core/probe.js",
     "dist/core/generation.js",
     "dist/core/generation.d.ts",
@@ -109,6 +112,7 @@
     "@react-router/dev": "8.5.5",
     "ajv": "8.21.0",
     "ajv-formats": "3.0.1",
+    "commander": "15.1.0",
     "jsonc-parser": "3.3.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

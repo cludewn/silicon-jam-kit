@@ -1,95 +1,105 @@
 #!/usr/bin/env node
-import { execFileSync } from "node:child_process";
-import {
-  cp,
-  lstat,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { parseProbe, probeBase } from "../core/probe.js";
+import { Argument, Command, CommanderError } from "commander";
+import manifest from "../../package.json" with { type: "json" };
+import { probeBase } from "../core/probe.js";
+import { CliError, reportError } from "./diagnostics.js";
 
-const [, , command, project, ...extra] = process.argv;
-if (command !== "probe" || extra.length) {
-  throw new Error("Usage: silicon-jam probe /demo/");
-}
-const base = probeBase(project);
-const input = "probe.json";
-const stat = await lstat(input);
-if (!stat.isFile() || stat.size > 8192) {
-  throw new Error("Expected a regular probe.json file up to 8 KiB");
-}
-const bytes = await readFile(input);
-const raw = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
-  bytes,
-);
-let data: unknown;
-try {
-  data = JSON.parse(raw);
-} catch {
-  throw new Error("Invalid JSON in probe.json");
-}
-const pages = parseProbe(data);
-
-// Framework Mode needs an app root outside node_modules. Resolve only the
-// installed Kit's dependencies, even with pnpm's isolated dependency layout.
-const work = await mkdtemp(join(tmpdir(), "silicon-jam-"));
-try {
-  await cp(new URL("../web/", import.meta.url), work, { recursive: true });
-  await writeFile(
-    join(work, "package.json"),
-    JSON.stringify({ private: true, type: "module" }),
-  );
-  await writeFile(join(work, input), JSON.stringify({ base, pages }));
-  await mkdir(join(work, "node_modules", "@react-router"), { recursive: true });
-  for (const name of [
-    "@react-router/dev",
-    "react",
-    "react-dom",
-    "react-router",
-    "vite",
-  ]) {
-    const manifest = import.meta.resolve(`${name}/package.json`);
-    await symlink(
-      dirname(fileURLToPath(manifest)),
-      join(work, "node_modules", name),
-      "junction",
+function parseProbeBase(value: string | undefined) {
+  try {
+    return probeBase(value);
+  } catch {
+    throw new CliError(
+      2,
+      "invalid-probe-base",
+      "Expected a base such as /demo/.",
     );
   }
-  const router = new URL(
-    "bin.cjs",
-    import.meta.resolve("@react-router/dev/package.json"),
-  );
-  execFileSync(process.execPath, [fileURLToPath(router), "build"], {
-    cwd: work,
-    env: { NODE_ENV: "production", SystemRoot: process.env.SystemRoot },
-    stdio: "inherit",
-    timeout: 120_000,
+}
+
+function showInformation(command: Command) {
+  const { help, version } = command.optsWithGlobals<{
+    help?: boolean;
+    version?: boolean;
+  }>();
+  if (help) command.outputHelp();
+  else if (version) process.stdout.write(manifest.version + "\n");
+  return Boolean(help || version);
+}
+
+const program = new Command()
+  .name("silicon-jam")
+  .description("Operate a Silicon Jam competition.")
+  // Parse all arguments before displaying help or version information.
+  .helpOption(false)
+  .option("-h, --help", "Display help for command.")
+  .option("--version", "Show the installed Kit version.")
+  .helpCommand(false)
+  .exitOverride()
+  .configureOutput({ writeErr: () => {} })
+  .addHelpText("after", "\nExample: pnpm jam validate")
+  .action(() => {
+    if (program.args.length) {
+      program.error("Unknown command.", {
+        code: "commander.unknownCommand",
+        exitCode: 2,
+      });
+    }
+    if (!showInformation(program)) program.outputHelp();
   });
 
-  // Refuse to follow links or overwrite an existing output directory.
-  await mkdir("probe-site");
-  // Router puts documents under the basename and Vite puts assets alongside it.
-  // Publish only the requested documents and assets, omitting the SPA fallback.
-  const client = join(work, "build/client");
-  for (const path of ["/", ...pages.map((page) => page.path)]) {
-    await cp(
-      join(client, base, path, "index.html"),
-      join("probe-site", path, "index.html"),
-      { force: false, errorOnExist: true },
+const validate = program
+  .command("validate")
+  .description("Validate local competition data from the competition root.")
+  .option("-h, --help", "Display help for command.")
+  .addHelpText(
+    "after",
+    "\nFrom the trusted competition root, run pnpm jam validate.",
+  )
+  .action(async () => {
+    if (showInformation(validate)) return;
+    const { validateLocal } = await import("./validate.js");
+    const { jams, documents } = await validateLocal(process.cwd());
+    process.stdout.write(
+      `Local validation passed for ${documents} JSON document(s) across ${jams} Jam(s).\n` +
+        "Scope: local records and partial Jam validation.\n" +
+        "Repository identity, remote state, submission provenance, and prior revisions were not verified.\n",
     );
-  }
-  await cp(join(client, "assets"), "probe-site/assets", {
-    recursive: true,
-    force: false,
-    errorOnExist: true,
   });
-} finally {
-  await rm(work, { recursive: true, force: true });
+
+const probe = program
+  .command("probe", { hidden: true })
+  .addArgument(new Argument("[base]").argParser(parseProbeBase))
+  .option("-h, --help", "Display help for command.")
+  .action(async (base: string | undefined) => {
+    if (showInformation(probe)) return;
+    const { runProbe } = await import("./probe.js");
+    await runProbe(base ?? parseProbeBase(undefined));
+  });
+
+// Unmatched operands at the root are command names. Subcommands remain strict.
+program.allowExcessArguments();
+
+try {
+  await program.parseAsync();
+} catch (error) {
+  if (error instanceof CommanderError) {
+    if (error.exitCode !== 0) {
+      const messages: Record<string, string> = {
+        "commander.unknownCommand": "Unknown command.",
+        "commander.unknownOption": "Unknown option.",
+        "commander.excessArguments": "Unexpected positional argument.",
+        "commander.missingArgument": "Missing required argument.",
+      };
+      process.exitCode = reportError(
+        new CliError(
+          2,
+          "usage",
+          (messages[error.code] ?? "Invalid command or arguments.") +
+            " Run pnpm jam --help for usage.",
+        ),
+      );
+    }
+  } else {
+    process.exitCode = reportError(error);
+  }
 }
