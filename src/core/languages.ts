@@ -1,4 +1,13 @@
-import type { Jam } from "./contracts.generated.js";
+import type { Jam, LocalizedText } from "./contracts.generated.js";
+
+/** Call after the required language tags have been validated. */
+export function localizedText(text: LocalizedText, language: string) {
+  const tag = language.toLowerCase();
+  const key = Object.keys(text.values).find(
+    (key) => key.toLowerCase() === tag,
+  )!;
+  return text.values[key];
+}
 
 /** Keep the first spelling and order, comparing the entire language tag. */
 function distinct(tags: string[]) {

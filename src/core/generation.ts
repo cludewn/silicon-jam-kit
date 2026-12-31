@@ -7,12 +7,16 @@ import {
   type EntryMetadata,
 } from "./metadata.js";
 import { commonPrompt, renderContext, templateLanguage } from "./prompts.js";
+import { renderSubmissionPullRequest } from "./pull-request.js";
 import {
   check,
   checked,
   InvalidRecord,
   snapshot,
+  resolveSubmissionProject,
+  submissionPath,
   type Files,
+  type Scope,
 } from "./records.js";
 
 export { formatId, suggestEntryIds, type EntryMetadata } from "./metadata.js";
@@ -48,13 +52,12 @@ export type StageRelease = Target & { releaseCommit: string };
 export type EntryTarget = Target & { entryId: string };
 export type EntryRelease = StageRelease &
   EntryTarget & { jamStartCommit: string };
+export type SubmissionTarget = EntryRelease & { headCommit: string };
 
-function released(files: Files, target: Target) {
+function released(files: Files, target: Target, scope: Scope = "partial") {
   if (!inspectValue(target).ok || target?.source !== "main")
     throw new InvalidRecord("inconsistent-record", "Expected main records.");
-  // No submitted work is needed here. Partial still checks the complete
-  // released prefix and every required intermission record.
-  const { context, history, progress } = snapshot(files, "partial");
+  const { context, history, progress } = snapshot(files, scope);
   const { jam } = context;
   const index = history.released - 1;
   const stage = jam.stages[index];
@@ -78,11 +81,10 @@ function released(files: Files, target: Target) {
   };
 }
 
-function assigned(files: Files, target: EntryTarget) {
-  const current = released(files, target);
+function assigned(files: Files, target: EntryTarget, scope?: Scope) {
+  const current = released(files, target, scope);
   const {
     context: { jam },
-    stage,
     history,
     outcomes,
   } = current;
@@ -96,14 +98,21 @@ function assigned(files: Files, target: EntryTarget) {
       "inconsistent-record",
       "Expected an active entry without a recorded outcome.",
     );
-  return { ...current, entry, metadata: entryMetadata(jam, stage.id, entry) };
+  return { ...current, entry };
 }
 
 export function resolveEntryMetadata(
   files: Files,
   target: EntryTarget,
 ): ValidationResult<EntryMetadata> {
-  return check(() => assigned(files, target).metadata);
+  return check(() => {
+    const {
+      context: { jam },
+      stage,
+      entry,
+    } = assigned(files, target);
+    return entryMetadata(jam, stage.id, entry);
+  });
 }
 
 function provenance(jam: Jam, target: StageRelease) {
@@ -133,10 +142,7 @@ export function generateCommonPrompt(files: Files, target: StageRelease) {
 
 export function generateEntryContext(files: Files, target: EntryRelease) {
   return check(() => {
-    const { context, history, stage, entry, metadata } = assigned(
-      files,
-      target,
-    );
+    const { context, history, stage, entry } = assigned(files, target);
     const { jam } = context;
     const jamStartCommit = checkedCommit(target.jamStartCommit);
     const accepted = history.latest.get(entry.id);
@@ -153,7 +159,7 @@ export function generateEntryContext(files: Files, target: EntryRelease) {
         ...(twist && { twistStageId: previous.id }),
       },
       text: renderContext({
-        metadata,
+        metadata: entryMetadata(jam, stage.id, entry),
         stage,
         challenge: jam.challenge,
         languages: jam.languages,
@@ -169,6 +175,57 @@ export function generateEntryContext(files: Files, target: EntryRelease) {
         feedback,
         twist,
       }),
+    };
+  });
+}
+
+/** Validate a candidate against confirmed history and render a competition PR. */
+export function generateSubmissionPullRequest(
+  files: Files,
+  target: SubmissionTarget,
+  candidate: unknown,
+) {
+  return check(() => {
+    const { context, history, stage, entry } = assigned(
+      files,
+      target,
+      "complete",
+    );
+    const { jam, root } = context;
+    const jamStartCommit = checkedCommit(target.jamStartCommit);
+    const baseCommit = history.latest.get(entry.id) ?? jamStartCommit;
+    const headCommit = checkedCommit(target.headCommit);
+    if (headCommit === baseCommit)
+      throw new InvalidRecord(
+        "inconsistent-record",
+        "Submission head must differ from its base.",
+      );
+    const file = submissionPath(root, entry.id, stage.id);
+    const submission = checked("submission", candidate, file);
+    const project = resolveSubmissionProject(
+      file,
+      submission,
+      history.projects.get(entry.id),
+      context,
+    );
+    const refs = provenance(jam, target);
+    return {
+      ...renderSubmissionPullRequest(
+        jam,
+        stage.id,
+        entry.id,
+        file,
+        submission,
+        project,
+      ),
+      provenance: {
+        ...refs,
+        entryId: entry.id,
+        jamStartCommit,
+        baseCommit,
+        headCommit,
+        submissionPath: file,
+      },
     };
   });
 }

@@ -13,6 +13,7 @@ import {
   transitionRequirements,
   recordMap,
   snapshot,
+  submissionPath,
   InvalidRecord,
   type Files,
   type Scope,
@@ -358,8 +359,7 @@ export function assessAdvance(
       if (Object.hasOwn(outcomes, id)) continue;
       const row = evidence.get(id);
       if (row?.kind === "verified-candidate") {
-        const path =
-          root + "entries/" + id + "/submissions/" + stageId + ".json";
+        const path = submissionPath(root, id, stageId);
         const submission = submissions.get(id);
         if (!submission)
           throw new InvalidRecord(

@@ -5,6 +5,7 @@ export interface ValidationError {
     | "invalid-json"
     | "duplicate-key"
     | "input-limit-exceeded"
+    | "output-limit-exceeded"
     | "invalid-schema-version"
     | "unsupported-schema-version"
     | "unsupported-rules-version"

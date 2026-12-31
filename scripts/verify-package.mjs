@@ -95,7 +95,8 @@ async function verifyContracts() {
     } from "${manifest.name}/competition";
     import {
       generateCommonPrompt, generateEntryContext, resolveLanguages, resolveEntryMetadata,
-      formatId, suggestEntryIds, type EntryRelease, type EntryMetadata
+      formatId, suggestEntryIds, generateSubmissionPullRequest, type EntryRelease, type EntryMetadata,
+      type SubmissionTarget
     } from "${manifest.name}/generation";
     const data: Config = {schemaVersion: 1, name: "競技", people: []};
     const result = validateDocument("config", data);
@@ -152,8 +153,22 @@ async function verifyContracts() {
       const version: 1 = context.value.provenance.generationVersion;
       return {version, common: common.value, context: context.value};
     });
+    const submissionTarget: SubmissionTarget = {...target, headCommit: "b".repeat(40)};
+    const copy = {sourceLanguage: "en", values: {en: "Build the timer", ja: "タイマーを作る"}};
+    const pr = generateSubmissionPullRequest({
+      ...records,
+      "jams/001/jam.json": {
+        ...records["jams/001/jam.json"],
+        languages: {...language.value.languages, git: {commit: "en", pullRequest: {title: "en", body: ["ja","en"]}}},
+      },
+    }, submissionTarget, {
+      schemaVersion: 1, summary: copy, initialIdea: copy, changes: copy,
+      project: {name: "Time", description: copy, instructions: copy},
+      verification: {status: "not-run", details: copy},
+    });
+    if (!pr.ok) throw new Error("Expected generated submission PR");
     export const generation = {
-      metadata, language, generationInputs, id: formatId("jam", "1"), slots: suggestEntryIds(["bot"])
+      metadata, language, generationInputs, id: formatId("jam", "1"), slots: suggestEntryIds(["bot"]), pr: pr.value
     };
     const outcome = { status: "accepted", pullRequest: 1, commit };
     const progress = { schemaVersion: 1, stages: { "01": { outcomes: { constructor: outcome } } } };
@@ -221,6 +236,11 @@ async function verifyContracts() {
   const [english, japanese] = nodeResults.generation.generationInputs;
   assert.match(english.context.text, /Explore time\./);
   assert.match(japanese.context.text, /時間を表現してください。/);
+  assert.equal(
+    nodeResults.generation.pr.title,
+    "Jam 001 / constructor / S01: Build the timer",
+  );
+  assert.match(nodeResults.generation.pr.body, /### 概要[\s\S]+### Overview/);
   assert.equal(
     nodeResults.generation.metadata.branches.work,
     "work/001/constructor/01",
