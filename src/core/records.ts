@@ -7,6 +7,7 @@ import type {
   Submission,
 } from "./contracts.generated.js";
 import type { ValidationError, ValidationResult } from "./input.js";
+import { languageRequirements } from "./languages.js";
 import { validateDocument } from "./validation.js";
 
 export type Files = Readonly<Record<string, unknown>>;
@@ -32,6 +33,16 @@ export class InvalidRecord extends Error {
         ? { document }
         : {}),
     };
+  }
+}
+
+export function check<T>(read: () => T): ValidationResult<T> {
+  try {
+    return { ok: true, value: read() };
+  } catch (error) {
+    if (error instanceof InvalidRecord)
+      return { ok: false, errors: [error.diagnostic] };
+    throw error;
   }
 }
 
@@ -240,8 +251,7 @@ function acceptedProject(
   file: string,
   submission: Submission,
   previous: Project | undefined,
-  languages: Jam["languages"],
-  publication: string[],
+  languages: ReturnType<typeof languageRequirements>,
 ) {
   const { summary, initialIdea, changes, verification, limitations } =
     submission;
@@ -260,10 +270,9 @@ function acceptedProject(
       file,
       "/project",
     );
-  const pr = languages.git.pullRequest;
-  const body = [...publication, ...pr.body];
-  requireText(file, "/summary", summary, [...publication, pr.title]);
-  requireText(file, "/initialIdea", initialIdea, publication);
+  const { body } = languages;
+  requireText(file, "/summary", summary, languages.summary);
+  requireText(file, "/initialIdea", initialIdea, languages.publication);
   // Inherited fields already passed the same frozen Jam requirements.
   requireText(
     file,
@@ -285,15 +294,12 @@ function acceptedProject(
 
 function jamContext(jam: Jam, people: Set<string>) {
   const root = "jams/" + jam.id + "/";
-  const { primary, translations } = jam.languages.publication;
-  const publication = [primary, ...translations];
   return {
     jam,
     people,
     root,
     progressFile: root + "progress.json",
-    publication,
-    prompt: [...publication, jam.languages.prompt],
+    ...languageRequirements(jam.languages),
   };
 }
 
@@ -395,6 +401,9 @@ function checkHistory(
   const projects = new Map<string, Project>();
   const latest = new Map<string, string>();
   const reviewed = new Map<string, string>();
+  // Retain only the transition into the latest released stage for generation.
+  const releasedFeedback = new Map<string, Documents["feedback"]>();
+  let releasedTwist: Documents["twist"] | undefined;
   const active = new Set(jam.entries.map((entry) => entry.id));
   const pulls = new Map<number, string>();
   const commits = new Map<string, string>();
@@ -473,8 +482,7 @@ function checkHistory(
             file,
             take("submission", file),
             projects.get(entry),
-            jam.languages,
-            publication,
+            context,
           );
           projects.set(entry, project);
         }
@@ -529,12 +537,16 @@ function checkHistory(
             "Feedback cannot be added after the next stage was released.",
             file,
           );
-        checkFeedback(context, file, take("feedback", file));
+        const record = take("feedback", file);
+        checkFeedback(context, file, record);
+        if (i + 2 === released) releasedFeedback.set(entry, record);
         reviewed.set(entry, commit);
       }
       if (twist) {
         const file = root + "twists/" + stage.id + ".json";
-        checkTwist(context, file, take("twist", file));
+        const record = take("twist", file);
+        checkTwist(context, file, record);
+        if (i + 2 === released) releasedTwist = record;
       }
     }
   }
@@ -544,6 +556,8 @@ function checkHistory(
     stages,
     active,
     reviewed,
+    releasedFeedback,
+    releasedTwist,
     terminated,
     pulls,
     commits,
@@ -731,12 +745,18 @@ export function inspectRecords(
   };
 }
 
+export function snapshot(files: Files, scope: Scope) {
+  if (scope !== "complete" && scope !== "partial")
+    throw new InvalidRecord("inconsistent-record", "Unknown validation scope.");
+  return inspectRecords(files, scope, undefined, 1);
+}
+
 /** Check one Jam's logical files, including accepted records supplied from outside main. */
 export function validateRecords(
   files: Files,
   options: { scope?: Scope; previous?: Files; previousScope?: Scope } = {},
 ): ValidationResult<{ scope: Scope; projects: ReadonlyMap<string, Project> }> {
-  try {
+  return check(() => {
     const {
       scope = "complete",
       previous = {},
@@ -758,10 +778,6 @@ export function validateRecords(
       files: previous,
       released,
     });
-    return { ok: true, value: { scope, projects } };
-  } catch (error) {
-    if (error instanceof InvalidRecord)
-      return { ok: false, errors: [error.diagnostic] };
-    throw error;
-  }
+    return { scope, projects };
+  });
 }
