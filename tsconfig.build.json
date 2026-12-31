@@ -11,6 +11,7 @@
     "src/cli/index.ts",
     "src/core/index.ts",
     "src/core/competition.ts",
+    "src/core/generation.ts",
     "src/core/schema-modules.d.ts"
   ]
 }

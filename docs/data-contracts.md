@@ -87,6 +87,8 @@ Agent profile URLs, including Jam snapshots, receive a URI format check and an H
 
 See [Competition state, progression and standings](competition.md) for the derived state, submission evidence, judging targets, handoff requirements and [score calculation](competition.md#calculate-standings).
 
+See [Competition prompts and metadata](generation.md) for resolving language settings and generating stage inputs from released records.
+
 Use `validateRecords` from the same package entry point for relationships between files. Supply a plain object keyed by exact competition-relative paths with forward slashes. Each value is the document itself. Parse untrusted text with `parseDocument` first and reject duplicate paths before constructing the object. The validator rechecks document structure and version. It never resolves paths on disk.
 
 ```ts

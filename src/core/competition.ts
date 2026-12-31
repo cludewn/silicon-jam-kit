@@ -6,12 +6,13 @@ import type {
 } from "./contracts.generated.js";
 import { inspectValue, type ValidationResult } from "./input.js";
 import {
+  check,
   checked,
   checkFeedback,
   checkTwist,
   transitionRequirements,
   recordMap,
-  inspectRecords,
+  snapshot,
   InvalidRecord,
   type Files,
   type Scope,
@@ -61,26 +62,10 @@ export type EntryState =
       evidence: EntryEvidence;
     };
 
-type Snapshot = ReturnType<typeof inspectRecords>;
-
-function check<T>(read: () => T): ValidationResult<T> {
-  try {
-    return { ok: true, value: read() };
-  } catch (error) {
-    if (error instanceof InvalidRecord)
-      return { ok: false, errors: [error.diagnostic] };
-    throw error;
-  }
-}
+type Snapshot = ReturnType<typeof snapshot>;
 
 function invalid(message: string): never {
   throw new InvalidRecord("inconsistent-record", message);
-}
-
-function snapshot(files: Files, scope: Scope) {
-  if (scope !== "complete" && scope !== "partial")
-    invalid("Unknown validation scope.");
-  return inspectRecords(files, scope, undefined, 1);
 }
 
 // Recorded outcomes win, but their observations still reserve PRs and commits

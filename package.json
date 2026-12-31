@@ -10,6 +10,10 @@
   },
   "type": "module",
   "exports": {
+    "./generation": {
+      "types": "./dist/core/generation.d.ts",
+      "import": "./dist/core/generation.js"
+    },
     "./competition": {
       "types": "./dist/core/competition.d.ts",
       "import": "./dist/core/competition.js"
@@ -26,6 +30,14 @@
   "files": [
     "dist/cli/index.js",
     "dist/core/probe.js",
+    "dist/core/generation.js",
+    "dist/core/generation.d.ts",
+    "dist/core/languages.js",
+    "dist/core/languages.d.ts",
+    "dist/core/metadata.js",
+    "dist/core/metadata.d.ts",
+    "dist/core/prompts.js",
+    "dist/core/prompts.d.ts",
     "dist/core/competition.js",
     "dist/core/competition.d.ts",
     "dist/core/scoring.js",

@@ -93,6 +93,10 @@ async function verifyContracts() {
     import {
       deriveCompetition, assessAdvance, calculateStandings, type EntryEvidence, type StandingsResult
     } from "${manifest.name}/competition";
+    import {
+      generateCommonPrompt, generateEntryContext, resolveLanguages, resolveEntryMetadata,
+      formatId, suggestEntryIds, type EntryRelease, type EntryMetadata
+    } from "${manifest.name}/generation";
     const data: Config = {schemaVersion: 1, name: "競技", people: []};
     const result = validateDocument("config", data);
     if (!result.ok) throw new Error("Valid config rejected");
@@ -127,6 +131,30 @@ async function verifyContracts() {
       exceptions: { constructor: {status: "failed" as const, reason: prose} } });
     if (!plan.ok || plan.value.status !== "prepared") throw new Error("Missing assessment");
     const commit = "a".repeat(40);
+    const target: EntryRelease = {
+      source: "main", jamId: "001", stageId: "01", entryId: "constructor",
+      releaseCommit: commit, jamStartCommit: commit,
+    };
+    const language = resolveLanguages(data);
+    const entry = resolveEntryMetadata(records, target);
+    if (!entry.ok || !language.ok) throw new Error("Expected generation settings");
+    const metadata: EntryMetadata = entry.value;
+    const generationInputs = ["en", "ja"].map(prompt => {
+      const title = {sourceLanguage: "en", values: {en: "Time", ja: "時間"}};
+      const description = {sourceLanguage: "en", values: {en: "Explore time.", ja: "時間を表現してください。"}};
+      const files = {...records, "jams/001/jam.json": {
+        ...records["jams/001/jam.json"], languages: {...language.value.languages, prompt},
+        challenge: {title, description},
+      }};
+      const common = generateCommonPrompt(files, target);
+      const context = generateEntryContext(files, target);
+      if (!common.ok || !context.ok) throw new Error("Expected generated stage input");
+      const version: 1 = context.value.provenance.generationVersion;
+      return {version, common: common.value, context: context.value};
+    });
+    export const generation = {
+      metadata, language, generationInputs, id: formatId("jam", "1"), slots: suggestEntryIds(["bot"])
+    };
     const outcome = { status: "accepted", pullRequest: 1, commit };
     const progress = { schemaVersion: 1, stages: { "01": { outcomes: { constructor: outcome } } } };
     const final = { ...records, "jams/001/progress.json": progress };
@@ -181,14 +209,21 @@ async function verifyContracts() {
       "--input-type=module",
       "-e",
       `
-    import { competition, results } from "./contracts.ts";
+    import { competition, results, generation } from "./contracts.ts";
     for (const path of ${JSON.stringify(schemas)}) {
       const {default: schema} = await import("${manifest.name}/" + path, {with: {type:"json"}});
       if (!schema.$id.endsWith("/" + path.split("/").pop())) throw new Error(path);
     }
-    console.log(JSON.stringify({results, competition}));
+    console.log(JSON.stringify({results, competition, generation}));
   `,
     ]),
+  );
+  const [english, japanese] = nodeResults.generation.generationInputs;
+  assert.match(english.context.text, /Explore time\./);
+  assert.match(japanese.context.text, /時間を表現してください。/);
+  assert.equal(
+    nodeResults.generation.metadata.branches.work,
+    "work/001/constructor/01",
   );
   assert.deepEqual(nodeResults.competition, [
     "in-progress",
@@ -250,11 +285,15 @@ async function verifyContracts() {
       await page.evaluate("Contracts.competition"),
       nodeResults.competition,
     );
+    assert.deepEqual(
+      await page.evaluate("Contracts.generation"),
+      nodeResults.generation,
+    );
   } finally {
     await browser.close();
   }
   process.stdout.write(
-    "Verified schemas, declarations and Node/Chromium validation, competition state and standings.\n",
+    "Verified schemas, declarations and Node/Chromium validation, competition state, standings and generation.\n",
   );
 }
 
