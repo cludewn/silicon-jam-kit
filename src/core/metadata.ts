@@ -1,7 +1,7 @@
 import common from "../../schemas/common.schema.json" with { type: "json" };
 import type { Entry, Jam } from "./contracts.generated.js";
 import { inspectValue, type ValidationResult } from "./input.js";
-import { check, InvalidRecord } from "./records.js";
+import { check, InvalidRecord, submissionPath } from "./records.js";
 
 // Use the same four string patterns as the stored documents.
 const { $defs } = common as {
@@ -124,7 +124,7 @@ export function entryMetadata(jam: Jam, stage: string, entry: Entry) {
     paths: {
       context: contextPath,
       project: work + "project/",
-      submission: work + "submissions/" + stage + ".json",
+      submission: submissionPath(root, id, stage),
       feedback: root + "feedback/" + stage + "/" + id + ".json",
       twist: root + "twists/" + stage + ".json",
     },

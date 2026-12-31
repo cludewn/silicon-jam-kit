@@ -5,8 +5,9 @@ import type {
   Stage,
   Twist,
 } from "./contracts.generated.js";
-import type { languageRequirements } from "./languages.js";
+import { localizedText, type languageRequirements } from "./languages.js";
 import { contextPath, type EntryMetadata } from "./metadata.js";
+import { literalBlock } from "./markdown.js";
 import { InvalidRecord } from "./records.js";
 
 export function templateLanguage(tag: string) {
@@ -27,22 +28,6 @@ export function commonPrompt(language: Language, jam: string, stage: string) {
   return language === "ja"
     ? `${path} を読み、Jam ${jam} の Stage ${stage} を実行してください。対象や作業条件が一致しない場合は開始しないでください。`
     : `Read ${path} and carry out Stage ${stage} of Jam ${jam}. Do not start if the target or working conditions do not match.`;
-}
-
-// Only the template writes Markdown structure. A fence longer than every
-// backtick run in the input also preserves indentation in multiline prose.
-function literal(value: string) {
-  const text = value.replace(/\r\n?/g, "\n");
-  if (/[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/u.test(text.replace(/[\n\t]/g, "")))
-    throw new InvalidRecord(
-      "unsafe-output",
-      "Unsafe control character in context text.",
-    );
-  let length = 3;
-  for (const run of text.matchAll(/`+/g))
-    length = Math.max(length, run[0].length + 1);
-  const fence = "`".repeat(length);
-  return fence + "\n" + text + "\n" + fence;
 }
 
 const templates = {
@@ -185,13 +170,8 @@ export function renderContext(input: Context) {
   const { jamId, entryId, agentId, operatorId, branches, paths, attribution } =
     metadata;
   const labels = templates[templateLanguage(languages.prompt)];
-  const tag = languages.prompt.toLowerCase();
   function localized(text: LocalizedText) {
-    // Snapshot validation already required this exact tag.
-    const key = Object.keys(text.values).find(
-      (key) => key.toLowerCase() === tag,
-    )!;
-    return literal(text.values[key]);
+    return literalBlock(localizedText(text, languages.prompt));
   }
   const parts = [
     "# Jam " +
@@ -220,9 +200,9 @@ export function renderContext(input: Context) {
       ),
     ].join("\n"),
   );
-  if (input.model) section(labels.model, literal(input.model));
+  if (input.model) section(labels.model, literalBlock(input.model));
   if (input.reasoningEffort)
-    section(labels.effort, literal(input.reasoningEffort));
+    section(labels.effort, literalBlock(input.reasoningEffort));
   section(
     labels.challenge,
     localized(challenge.title),
@@ -264,9 +244,13 @@ export function renderContext(input: Context) {
   ];
   if (input.first)
     fields.push(field("initialIdea", required.publication.join(", ")));
-  parts.push(fields.join("\n"), labels.optional, literal(attribution.agent));
+  parts.push(
+    fields.join("\n"),
+    labels.optional,
+    literalBlock(attribution.agent),
+  );
   if (attribution.coAuthor)
-    parts.push(labels.coAuthor, literal(attribution.coAuthor));
+    parts.push(labels.coAuthor, literalBlock(attribution.coAuthor));
   else
     parts.push(attribution.mode === "native" ? labels.native : labels.metadata);
   parts.push(labels.end);

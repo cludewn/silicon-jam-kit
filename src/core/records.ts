@@ -15,6 +15,10 @@ export type Scope = "partial" | "complete";
 type PriorEvidence = { files: Files; released: number };
 type Project = NonNullable<Submission["project"]>;
 
+export function submissionPath(root: string, entryId: string, stageId: string) {
+  return root + "entries/" + entryId + "/submissions/" + stageId + ".json";
+}
+
 export class InvalidRecord extends Error {
   readonly diagnostic: ValidationError;
   constructor(
@@ -247,7 +251,7 @@ function checkJam(
   }
 }
 
-function acceptedProject(
+export function resolveSubmissionProject(
   file: string,
   submission: Submission,
   previous: Project | undefined,
@@ -289,7 +293,8 @@ function acceptedProject(
   requireText(file, "/changes", changes, body);
   requireText(file, "/verification/details", verification.details, body);
   requireText(file, "/limitations", limitations, body);
-  return project;
+  const { name, description, instructions } = project;
+  return { ...project, name, description, instructions };
 }
 
 function jamContext(jam: Jam, people: Set<string>) {
@@ -476,9 +481,8 @@ function checkHistory(
         commits.set(outcome.commit, entry);
         latest.set(entry, outcome.commit);
         if (needSubmissions) {
-          const file =
-            root + "entries/" + entry + "/submissions/" + stage.id + ".json";
-          const project = acceptedProject(
+          const file = submissionPath(root, entry, stage.id);
+          const project = resolveSubmissionProject(
             file,
             take("submission", file),
             projects.get(entry),
