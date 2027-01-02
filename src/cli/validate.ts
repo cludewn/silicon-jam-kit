@@ -194,6 +194,10 @@ class Records {
   }
 
   async document<K extends Kind>(kind: K, logical: string) {
+    return unwrap(parseDocument(kind, await this.text(logical)), logical);
+  }
+
+  async text(logical: string) {
     if (++this.documents > maxDocuments) {
       throw new CliError(
         1,
@@ -268,9 +272,8 @@ class Records {
         await file.close();
       }
     });
-    let text: string;
     try {
-      text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+      return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
         bytes,
       );
     } catch {
@@ -281,7 +284,6 @@ class Records {
         logical,
       );
     }
-    return unwrap(parseDocument(kind, text), logical);
   }
 
   async collect(
@@ -387,4 +389,30 @@ export async function validateLocal(directory: string) {
     }
   }
   return { jams, documents: records.documents };
+}
+
+export async function readSetupConfiguration(root: string) {
+  const records = new Records(root);
+  const names = await records.names("");
+  if (!named(names, "config.json", "")) {
+    throw new CliError(
+      1,
+      "missing-record",
+      "Run pnpm jam setup --check from the trusted competition root containing config.json.",
+      "config.json",
+    );
+  }
+  const config = await records.document("config", "config.json");
+  return {
+    config,
+    readLocal: async () => {
+      const directory = ".silicon-jam";
+      if (
+        named(names, directory, "") &&
+        named(await records.names(directory), "local.json", directory + "/")
+      ) {
+        return records.text(directory + "/local.json");
+      }
+    },
+  };
 }

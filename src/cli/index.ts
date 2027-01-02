@@ -66,6 +66,51 @@ const validate = program
     );
   });
 
+const setup = program
+  .command("setup")
+  .description("Check the trusted operator environment and Git repository.")
+  .option("-h, --help", "Display help for command.")
+  .option("--check", "Run the read-only environment check.")
+  .option(
+    "--repository <owner/name>",
+    "Also compare origin with this expected GitHub.com repository.",
+    (value, previous: string | undefined) => {
+      if (previous !== undefined) {
+        throw new CliError(2, "usage", "Specify --repository at most once.");
+      }
+      return value;
+    },
+  )
+  .addHelpText(
+    "after",
+    "\nFrom the trusted competition root, run pnpm jam setup --check.",
+  )
+  .action(async () => {
+    const { check, repository } = setup.opts<{
+      check?: boolean;
+      repository?: string;
+    }>();
+    const { checkSetup, parseExpectedRepository } = await import("./setup.js");
+    const expected =
+      repository === undefined
+        ? undefined
+        : parseExpectedRepository(repository);
+    if (showInformation(setup)) return;
+    if (!check) throw new CliError(2, "usage", "Run pnpm jam setup --check.");
+
+    const { messages, issues } = await checkSetup(process.cwd(), expected);
+    for (const message of messages) process.stdout.write(message + "\n");
+    for (const issue of issues) reportError(issue);
+    if (issues.length) {
+      process.exitCode = issues.some((issue) => issue.exitCode === 1) ? 1 : 3;
+    } else {
+      process.stdout.write(
+        "Environment check passed. Scope covers local configuration and authentication status.\n" +
+          "Repository authenticity and GitHub operation permissions remain unverified.\n",
+      );
+    }
+  });
+
 const probe = program
   .command("probe", { hidden: true })
   .addArgument(new Argument("[base]").argParser(parseProbeBase))
