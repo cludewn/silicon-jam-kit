@@ -31,6 +31,8 @@
     "dist/cli/index.js",
     "dist/cli/diagnostics.js",
     "dist/cli/probe.js",
+    "dist/cli/setup.js",
+    "dist/cli/setup-process.js",
     "dist/cli/validate.js",
     "dist/core/probe.js",
     "dist/core/generation.js",

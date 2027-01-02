@@ -387,10 +387,48 @@ async function verifyCli(installed) {
       help.stdout,
       /validate\s+\[options\]\s+Validate local competition data/,
     );
+    assert.match(
+      help.stdout,
+      /setup\s+\[options\]\s+Check the trusted operator environment/,
+    );
     assert.doesNotMatch(help.stdout, /probe/);
     assert.equal(help.stderr, "");
   }
   assert.match(jam(["validate", "--help"], 0, bin).stdout, /competition root/);
+  assert.match(jam(["setup", "--help"], 0, bin).stdout, /--check/);
+  assert.match(
+    jam(["setup", "--repository=example/competition", "--help"], 0, bin).stdout,
+    /--check/,
+  );
+  for (const [first, second] of [
+    ["example/competition", "example/competition"],
+    ["example/competition", "example/different"],
+    ["malformed", "example/competition"],
+  ]) {
+    for (const flag of ["--help", "--version"]) {
+      const result = jam(
+        ["setup", "--repository", first, "--repository=" + second, flag],
+        2,
+        bin,
+      );
+      assert.equal(result.stdout, "");
+      assert.match(result.stderr, /Specify --repository at most once\./);
+    }
+  }
+  assert.match(
+    jam(
+      [
+        "setup",
+        "--check",
+        "--repository=example/competition",
+        "--repository",
+        "example/competition",
+      ],
+      2,
+      bin,
+    ).stderr,
+    /Specify --repository at most once\./,
+  );
   for (const args of [
     ["--version"],
     ["validate", "--version"],
@@ -412,6 +450,9 @@ async function verifyCli(installed) {
     ["probe", "/demo/", "extra", "--version"],
     ["validate", "--no-such", "--help"],
     ["validate", "extra", "--help"],
+    ["setup"],
+    ["setup", "--check", "extra", "--help"],
+    ["setup", "--repository", "not-a-repository", "--version"],
   ]) {
     const result = jam(args, 2, bin);
     assert.equal(result.stdout, "");
@@ -455,6 +496,10 @@ async function verifyCli(installed) {
 
   const config = join(consumer, "config.json");
   assert.match(
+    jam(["setup", "--check"], 1, bin).stderr,
+    /ERROR \[missing-record\] config\.json/,
+  );
+  assert.match(
     jam(["validate"], 1, bin).stderr,
     /ERROR \[missing-record\] config\.json/,
   );
@@ -477,7 +522,7 @@ async function verifyCli(installed) {
   );
   await rm(config);
   process.stdout.write(
-    "Verified installed CLI help, version, argument errors and local validation.\n",
+    "Verified installed CLI help, version, argument errors, setup diagnostics and local validation.\n",
   );
 }
 
